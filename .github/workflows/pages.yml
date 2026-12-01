@@ -1,0 +1,54 @@
+name: Deploy Study Planner to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Build the hosted planner
+        id: build
+        run: |
+          node scripts/update-readme.mjs --check
+          output_dir="$(node scripts/prepare-pages.mjs)"
+          printf 'path=%s\n' "$output_dir" >> "$GITHUB_OUTPUT"
+      - name: Upload the Pages build
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ steps.build.outputs.path }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the Pages build
+        id: deployment
+        uses: actions/deploy-pages@v4

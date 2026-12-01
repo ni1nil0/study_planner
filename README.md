@@ -27,7 +27,7 @@ Add `http://127.0.0.1:8000/pages-preview/` to Supabase Authentication → URL Co
 ## How the app works
 
 - **Planner data.** [app.js](dist/app.js) owns the open planner and routes changes to browser storage or the signed-in account. [cloud.js](dist/cloud.js) keeps the account planner separate from guest records and sends account changes to Supabase. Each saved planner has a revision ID to catch edits made from another device.
-- **Hosting.** `main` is the source branch. Edit the browser files in `dist/`. The Pages build copies the HTML and assets to a separate directory for `gh-pages`. It fingerprints CSS and JavaScript so the same public URL can load updated assets.
+- **Hosting.** Edit the browser files in `dist/` and push to `main`. GitHub Actions builds the hosted edition and deploys it to GitHub Pages. The build fingerprints CSS and JavaScript so the same public URL can load updated assets.
 - **Link previews.** The Python edition uses its local `/api/preview` endpoint. GitHub Pages uses the Supabase `pinterest-preview` Edge Function for signed-in Pinterest previews. The function handles the cache and usage limits before fetching Pinterest metadata.
 
 ## Source guide
@@ -63,6 +63,7 @@ Add `http://127.0.0.1:8000/pages-preview/` to Supabase Authentication → URL Co
 | [supabase/functions/delete-account/handler.mjs](supabase/functions/delete-account/handler.mjs) | Checks the browser origin, confirmation header, and authorization before calling the deletion operation. |
 | [scripts/prepare-pages.mjs](scripts/prepare-pages.mjs) | Produces the public Pages build or the local `--preview` build. |
 | [scripts/update-readme.mjs](scripts/update-readme.mjs) | Refreshes the README’s update history from `dist/releases.js`. |
+| [.github/workflows/pages.yml](.github/workflows/pages.yml) | Publishes the generated site to GitHub Pages on pushes to `main`. |
 | [AGENTS.md](AGENTS.md) | Describes release notes, version numbers, and the Pages publishing workflow. |
 | [.gitignore](.gitignore) | Excludes local preview files, Supabase CLI state, and downloaded Google credentials. |
 
@@ -93,7 +94,7 @@ Open **Account → Delete account** while signed in to permanently remove the St
 
 1. Apply [`supabase/pinterest-previews.sql`](supabase/pinterest-previews.sql) in the Supabase SQL Editor for the planner project.
 2. Deploy the `pinterest-preview` Edge Function to the same project with `supabase functions deploy pinterest-preview --project-ref <project-ref>`. Leave JWT verification enabled. Its default browser origin is `https://ni1nil0.github.io`. Set the `PINTEREST_PREVIEW_ORIGIN` function secret if the site moves.
-3. Build GitHub Pages with `node scripts/prepare-pages.mjs`. Signed-in users can load previews for public pins. Anyone can save a link without a preview.
+3. Publish the hosted edition by pushing the frontend changes to `main`. Signed-in users can load previews for public pins. Anyone can save a link without a preview.
 
 The function allows eight new lookups per account per minute. The next request starts a ten-minute cooldown. The whole project can start 150 new lookups per UTC day. A lookup makes at most four bounded Pinterest requests, including short-link redirects and metadata fallback through Pinterest's public widget or pin page. Results are cached for seven days, and unavailable results for fifteen minutes. Thumbnails load directly from Pinterest. To pause the service, set the `PINTEREST_PREVIEWS_ENABLED` function secret to `false`.
 

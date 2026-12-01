@@ -12,4 +12,4 @@ Keep existing release numbers stable. Display versions as `v2.14` when the patch
 
 Before each commit, run `node scripts/update-readme.mjs` from the project root and include the synchronized README. The in-app history and README use the same source in `dist/releases.js`. The README uses the original English notes.
 
-When publishing to `gh-pages`, run `node scripts/prepare-pages.mjs` after updating the README. Commit the contents of the printed directory to the root of `gh-pages`. The script selects the hosted Pinterest preview mode and fingerprints the assets in `index.html` so the public address stays the same across releases.
+Push releases to `main`. The GitHub Pages workflow verifies the README and runs `node scripts/prepare-pages.mjs` to publish the generated site. The script selects hosted Pinterest previews and fingerprints the browser assets. Deploy any required Supabase Edge Function changes before publishing the frontend.
