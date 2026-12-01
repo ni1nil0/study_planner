@@ -1,5 +1,5 @@
 const pinHosts = new Set([
-  'pinterest.com', 'www.pinterest.com', 'kr.pinterest.com',
+  'pinterest.com', 'www.pinterest.com', 'kr.pinterest.com', 'uk.pinterest.com',
   ...['co.kr', 'co.uk', 'ca', 'de', 'fr'].flatMap((suffix) => ['pinterest.', 'www.pinterest.'].map((prefix) => prefix + suffix)),
 ]);
 const pinOrigin = 'https://www.pinterest.com';
@@ -20,8 +20,15 @@ export function parsePinterestLink(value) {
     const code = url.pathname.match(/^\/([A-Za-z0-9]{1,32})\/?$/)?.[1];
     return code ? { key: 'short:' + code, redirect: 'https://pin.it/' + code } : null;
   }
+  if (url.hostname === 'api.pinterest.com') {
+    const code = url.pathname.match(/^\/url_shortener\/([A-Za-z0-9]{1,32})\/redirect\/?$/)?.[1];
+    return code ? {
+      key: 'short:' + code,
+      redirect: 'https://api.pinterest.com/url_shortener/' + code + '/redirect/',
+    } : null;
+  }
   if (!pinHosts.has(url.hostname)) return null;
-  const id = url.pathname.match(/^\/pin\/(?:[^/]+--)?([0-9]{1,30})\/?$/)?.[1];
+  const id = url.pathname.match(/^\/pin\/(?:[^/]+--)?([0-9]{1,30})(?:\/sent)?\/?$/)?.[1];
   if (!id) return null;
   const path = '/pin/' + id + '/';
   return { key: 'pin:' + id, id, url: pinOrigin + path, page: 'https://' + url.hostname + path };

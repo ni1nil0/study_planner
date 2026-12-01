@@ -2,7 +2,7 @@ const byId = (id) => document.getElementById(id);
 const storageKey = localPagesPreview ? 'study-planner-pages-preview-v1' : 'study-planner-v1';
 const previewMode = document.documentElement.dataset.linkPreviews || 'local';
 const defaultBoard = { id: 'general', name: 'General' };
-const defaultSettings = { name: 'Study Planner', language: 'en', theme: 'graphite', appearance: 'dark', iconType: 'default', iconValue: '' };
+const defaultSettings = { name: 'Study Planner', language: 'system', theme: 'graphite', appearance: 'dark', iconType: 'default', iconValue: '' };
 
 function emptyPlanner() {
   return { settings: defaultSettings, boards: [defaultBoard], tasks: [], taskTags: [], tagColors: {}, scraps: [], events: [], filters: { tasks: true, events: true, hiddenTags: [], untagged: true } };
@@ -105,8 +105,8 @@ function pinterestPreviewKey(link) {
     const code = url.pathname.match(/^\/([A-Za-z0-9]{1,32})\/?$/)?.[1];
     return code ? 'short:' + code : '';
   }
-  if (!/^(?:(?:www\.)?pinterest\.(?:com|co\.kr|co\.uk|ca|de|fr)|kr\.pinterest\.com)$/.test(url.hostname)) return '';
-  const id = url.pathname.match(/^\/pin\/(?:[^/]+--)?([0-9]{1,30})\/?$/)?.[1];
+  if (!/^(?:(?:www\.)?pinterest\.(?:com|co\.kr|co\.uk|ca|de|fr)|(?:kr|uk)\.pinterest\.com)$/.test(url.hostname)) return '';
+  const id = url.pathname.match(/^\/pin\/(?:[^/]+--)?([0-9]{1,30})(?:\/sent)?\/?$/)?.[1];
   return id ? 'pin:' + id : '';
 }
 
@@ -1825,13 +1825,14 @@ function renderSwatches() {
 }
 
 function savedPlannerLanguage() {
-  return data.settings.language === 'ko' ? 'ko' : 'en';
+  return plannerLanguages.includes(data.settings.language) ? data.settings.language : defaultSettings.language;
 }
 
 function renderSettings() {
   const savedLanguage = savedPlannerLanguage();
-  if (applyPlannerLanguage(settingsDialog.open ? settingsLanguage.value : savedLanguage)) renderHistory();
-  byId('settings-language-hint').hidden = plannerLanguage === savedLanguage;
+  const chosenLanguage = settingsDialog.open ? settingsLanguage.value : savedLanguage;
+  if (applyPlannerLanguage(chosenLanguage)) renderHistory();
+  byId('settings-language-hint').hidden = chosenLanguage === savedLanguage;
   document.documentElement.dataset.theme = data.settings.theme;
   const mode = appearanceMode(data.settings.appearance);
   document.documentElement.dataset.mode = mode;
@@ -1861,7 +1862,7 @@ byId('open-settings').onclick = () => {
   appearance.value = data.settings.appearance;
   renderSwatches();
   settingsDialog.showModal();
-  if (plannerLanguage !== settingsLanguage.value) render();
+  if (plannerLanguage !== resolvePlannerLanguage(settingsLanguage.value)) render();
   updateSettingsPhotoControls();
 };
 settingsLanguage.addEventListener('change', () => {
@@ -1870,7 +1871,14 @@ settingsLanguage.addEventListener('change', () => {
   updateSettingsPhotoControls();
 });
 settingsDialog.addEventListener('close', () => {
-  if (!settingsDialog.open && plannerLanguage !== savedPlannerLanguage()) render();
+  if (!settingsDialog.open) {
+    byId('settings-language-hint').hidden = true;
+    if (plannerLanguage !== resolvePlannerLanguage(savedPlannerLanguage())) render();
+  }
+});
+window.addEventListener('languagechange', () => {
+  const preference = settingsDialog.open ? settingsLanguage.value : savedPlannerLanguage();
+  if (preference === 'system') render();
 });
 byId('settings-form').addEventListener('change', renderSwatches);
 settingsPhoto.onchange = updateSettingsPhotoControls;
@@ -1905,7 +1913,7 @@ byId('settings-form').onsubmit = async (event) => {
   const file = settingsPhoto.files[0];
   const usePhoto = file || (data.settings.iconType === 'photo' && !settingsPhotoRemoved);
   const iconType = usePhoto ? 'photo' : settingsEmoji.value.trim() ? 'emoji' : 'default';
-  const settings = { name, language: settingsLanguage.value === 'ko' ? 'ko' : 'en', theme: settingsTheme.value, appearance: appearance.value, iconType, iconValue: '' };
+  const settings = { name, language: settingsLanguage.value, theme: settingsTheme.value, appearance: appearance.value, iconType, iconValue: '' };
   if (iconType === 'emoji') {
     const emoji = byId('settings-emoji').value.trim();
     if (!/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(emoji)) {
@@ -2328,7 +2336,7 @@ byId('restore-form').onsubmit = async (event) => {
     if (!window.confirm(tr('Replace the open planner with this backup?'))) return;
     const previousBoard = activeBoard;
     activeBoard = restored.boards[0]?.id || '';
-    const settings = { ...restored.settings, language: restored.settings.language ?? plannerLanguage };
+    const settings = { ...restored.settings, language: restored.settings.language ?? savedPlannerLanguage() };
     if (save({ ...restored, settings })) {
       input.value = '';
       result.textContent = tr('Backup restored.');

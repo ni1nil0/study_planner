@@ -168,15 +168,23 @@ form select{display:block;margin-top:.35rem;width:100%;font:inherit;color:inheri
 .appearance-options input{position:absolute;width:1px;height:1px;opacity:0;margin:0}
 .appearance-options label:has(input:checked){background:var(--surface);border-color:var(--line);color:var(--text);box-shadow:0 1px 3px #0002}
 .appearance-options label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
-#open-settings{display:grid;place-items:center;width:2.75rem;height:2.75rem;padding:0;border:0;background:transparent;color:var(--muted);font-size:2.625rem;line-height:1}
-#open-settings:hover{color:var(--text)}
-#open-settings span{display:grid;place-items:center;width:100%;height:100%;transform:translateY(-1px)}
-#open-account{display:grid;place-items:center;width:2.75rem;height:2.75rem;padding:0;border:0;background:transparent;color:var(--muted)}
-#open-account:hover{background:var(--chip);color:var(--text)}
-.account-icon{position:relative;width:1.5rem;height:1.5rem}
+.header-actions>button{display:grid;place-items:center;width:2.75rem;height:2.75rem;padding:0;border:0;background:transparent;color:var(--muted)}
+.header-actions>button:hover{background:var(--chip);color:var(--text)}
+.header-icon{display:block;width:1.75rem;height:1.75rem}
+.account-icon{position:relative}
 .account-icon::before,.account-icon::after{content:"";position:absolute;left:50%;transform:translateX(-50%);background:currentColor}
-.account-icon::before{top:.08rem;width:.58rem;height:.58rem;border-radius:50%}
-.account-icon::after{bottom:.08rem;width:1.22rem;height:.64rem;border-radius:.72rem .72rem .2rem .2rem}
+.account-icon::before{top:.1rem;width:.67rem;height:.67rem;border-radius:50%}
+.account-icon::after{bottom:.1rem;width:1.4rem;height:.75rem;border-radius:.82rem .82rem .24rem .24rem}
+.settings-icon{
+  background:currentColor;
+  mask-image:radial-gradient(circle,transparent 0 23%,#000 24%);
+  clip-path:polygon(
+    41% 13%,42% 1%,58% 1%,59% 13%,70% 18%,79% 10%,90% 21%,82% 30%,
+    87% 41%,99% 42%,99% 58%,87% 59%,82% 70%,90% 79%,79% 90%,70% 82%,
+    59% 87%,58% 99%,42% 99%,41% 87%,30% 82%,21% 90%,10% 79%,18% 70%,
+    13% 59%,1% 58%,1% 42%,13% 41%,18% 30%,10% 21%,21% 10%,30% 18%
+  );
+}
 .planner-icon-photo{display:block;width:1.55rem;height:1.55rem;border-radius:6px;object-fit:cover}
 .mark{display:grid;place-items:center;min-width:1.55rem;min-height:1.55rem}
 .emoji-options{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.35rem}
@@ -210,8 +218,8 @@ button:disabled{cursor:default;opacity:.5}
 @media(prefers-reduced-motion:no-preference){
   button{transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .14s ease}
   button:not(.day):not(:disabled):active{transform:scale(.96)}
-  #open-settings span{transition:transform .22s ease}
-  #open-settings:hover span{transform:translateY(-1px) rotate(14deg)}
+  .settings-icon{transition:transform .22s ease}
+  #open-settings:hover .settings-icon{transform:rotate(14deg)}
   main > section:not([hidden]){animation:view-in .18s ease-out both}
   dialog[open]{animation:dialog-in .22s cubic-bezier(.2,.75,.25,1) both}
   dialog[open]::backdrop{animation:backdrop-in .18s ease-out both}

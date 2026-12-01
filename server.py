@@ -127,13 +127,13 @@ def image_url(base, value):
 
 
 def pinterest_endpoint(parts):
-    hosts = ('pinterest.com', 'www.pinterest.com', 'kr.pinterest.com',
+    hosts = ('pinterest.com', 'www.pinterest.com', 'kr.pinterest.com', 'uk.pinterest.com',
              'pinterest.co.kr', 'www.pinterest.co.kr',
              'pinterest.co.uk', 'www.pinterest.co.uk', 'pinterest.ca', 'www.pinterest.ca',
              'pinterest.de', 'www.pinterest.de', 'pinterest.fr', 'www.pinterest.fr')
     if parts.scheme not in ('http', 'https') or parts.netloc.lower() not in hosts:
         return None
-    match = re.fullmatch(r'/pin/(?:[^/]+--)?([0-9]+)/?', parts.path)
+    match = re.fullmatch(r'/pin/(?:[^/]+--)?([0-9]+)(?:/sent)?/?', parts.path)
     if not match:
         return None
     pin = f'https://www.pinterest.com/pin/{match[1]}/'

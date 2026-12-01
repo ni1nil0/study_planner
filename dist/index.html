@@ -33,8 +33,8 @@ window.addEventListener('error', (event) => {
 <div class="titlebar"><span class="window-lights" aria-hidden="true"><i></i><i></i><i></i></span><div class="brand"><span id="planner-icon" class="mark" aria-hidden="true">▦</span><span id="planner-name">Study Planner</span></div></div>
 <nav aria-label="Views" data-i18n-aria-label="Views"><button id="planner-tab" aria-pressed="true" data-i18n="Planner">Planner</button><button id="board-tab" aria-pressed="false" data-i18n="Moodboard">Moodboard</button></nav>
 <div class="header-actions">
-<button id="open-account" type="button" aria-haspopup="dialog" aria-controls="account-dialog" aria-label="Account" title="Account" hidden data-i18n-aria-label="Account" data-i18n-title="Account"><span class="account-icon" aria-hidden="true"></span></button>
-<button id="open-settings" type="button" aria-haspopup="dialog" aria-controls="settings-dialog" aria-label="Settings" title="Settings" data-i18n-aria-label="Settings" data-i18n-title="Settings"><span aria-hidden="true">⚙︎</span></button>
+<button id="open-account" type="button" aria-haspopup="dialog" aria-controls="account-dialog" aria-label="Account" title="Account" hidden data-i18n-aria-label="Account" data-i18n-title="Account"><span class="header-icon account-icon" aria-hidden="true"></span></button>
+<button id="open-settings" type="button" aria-haspopup="dialog" aria-controls="settings-dialog" aria-label="Settings" title="Settings" data-i18n-aria-label="Settings" data-i18n-title="Settings"><span class="header-icon settings-icon" aria-hidden="true"></span></button>
 </div>
 </header>
 <main>
@@ -238,7 +238,7 @@ window.addEventListener('error', (event) => {
 <dialog id="settings-dialog">
 <header class="dialog-head"><h2 id="settings-heading" data-i18n="Settings">Settings</h2><button class="close" aria-label="Close settings" data-i18n-aria-label="Close settings">×</button></header>
 <form id="settings-form">
-<label><span data-i18n="Language">Language</span><select id="settings-language" aria-describedby="settings-language-hint"><option value="en" lang="en">English</option><option value="ko" lang="ko">한국어</option></select></label>
+<label><span data-i18n="Language">Language</span><select id="settings-language" aria-describedby="settings-language-hint"><option value="system" data-i18n="System language">System language</option><option value="en" lang="en">English</option><option value="ko" lang="ko">한국어</option></select></label>
 <p id="settings-language-hint" class="hint" role="status" data-i18n="Save settings to keep this language." hidden>Save settings to keep this language.</p>
 <label><span data-i18n="Planner name">Planner name</span><input id="settings-name" maxlength="60" placeholder="Study Planner" data-i18n-placeholder="Study Planner"></label>
 <fieldset class="planner-icon-settings">
