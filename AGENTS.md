@@ -1,6 +1,6 @@
 # Study Planner release history
 
-Write user-facing release notes in English. While developing features or fixing noticeable bugs, add concise entries to `unreleasedChanges` in `dist/releases.js`. Group related work into one note. Tiny visual adjustments such as spacing or icon alignment can be omitted.
+Write the original release notes in English and include a Korean translation for the in-app history using `releaseNote(english, korean)`. While developing features or fixing noticeable bugs, add concise entries to `unreleasedChanges` in `dist/releases.js`. Group related work into one note. Tiny visual adjustments such as spacing or icon alignment can be omitted.
 
 When preparing a release, move those notes into one `releaseHistory` entry and clear the pending list. Choose the highest applicable level for the whole release.
 
@@ -10,6 +10,6 @@ When preparing a release, move those notes into one `releaseHistory` entry and c
 
 Keep existing release numbers stable. Display versions as `v2.14` when the patch is zero, or `v2.13.1` for a patch release.
 
-Before each commit, run `node scripts/update-readme.mjs` from the project root and include the synchronized README. The in-app history and README use the same source in `dist/releases.js`.
+Before each commit, run `node scripts/update-readme.mjs` from the project root and include the synchronized README. The in-app history and README use the same source in `dist/releases.js`. The README uses the original English notes.
 
 When publishing to `gh-pages`, run `node scripts/prepare-pages.mjs` after updating the README. Commit the contents of the printed directory to the root of `gh-pages`. The script disables link previews and fingerprints the assets in `index.html` so the public address stays the same across releases.

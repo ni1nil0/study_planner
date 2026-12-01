@@ -8,7 +8,7 @@ function encodePlannerBackup(planner) {
 function decodePlannerBackup(text) {
   const backup = JSON.parse(text);
   if (backup?.format !== plannerBackupFormat || backup.version !== plannerBackupVersion || !backup.planner) {
-    throw new Error('Choose a Study Planner backup file.');
+    throw new Error(tr('Choose a Study Planner backup file.'));
   }
   const saved = backup.planner;
   const isText = (value) => typeof value === 'string';
@@ -31,17 +31,18 @@ function decodePlannerBackup(text) {
   };
   for (const [key, validItem] of Object.entries(validators)) {
     if (!Array.isArray(saved[key]) || saved[key].some((item) => !item || !isText(item.id) || !validItem(item))) {
-      throw new Error('The backup contains invalid ' + key + '.');
+      throw new Error(tr('The backup contains invalid {section}.', { section: tr(key) }));
     }
   }
   if (!Array.isArray(saved.taskTags) || !saved.taskTags.every(isText) || !isText(saved.settings?.name)
+      || (saved.settings.language !== undefined && !['en', 'ko'].includes(saved.settings.language))
       || !['light', 'dark', 'system'].includes(saved.settings.appearance)
       || !['graphite', 'midnight', 'forest', 'plum', 'rose'].includes(saved.settings.theme)
       || !['default', 'emoji', 'photo'].includes(saved.settings.iconType)
       || !isText(saved.settings.iconValue) || !saved.tagColors || !saved.filters
       || !Array.isArray(saved.filters.hiddenTags) || !saved.filters.hiddenTags.every(isText)
       || !['tasks', 'events', 'untagged'].every((key) => typeof saved.filters[key] === 'boolean')) {
-    throw new Error('The backup settings are invalid.');
+    throw new Error(tr('The backup settings are invalid.'));
   }
   return saved;
 }

@@ -9,6 +9,10 @@ From the repository root, run `python3 server.py` and open link in local browser
 <!-- BEGIN UPDATE HISTORY -->
 ## Update history
 
+### v3.3
+
+- Switch between English and Korean in Settings, including localized dates, dialogs, monthly recaps, and update history. Preview the language before saving it.
+
 ### v3.2
 
 - Keep the task sidebar focused on incomplete tasks and tuck completed ones into a collapsed list.
