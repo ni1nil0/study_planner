@@ -26,13 +26,24 @@ button:hover{background:var(--line)}
 .window-lights i{width:9px;height:9px;border-radius:100%;background:#f47875}
 .window-lights i:nth-child(2){background:#efbc60}
 .window-lights i:nth-child(3){background:#6abb86}
-#open-settings{justify-self:end}
+.header-actions{display:flex;align-items:center;justify-content:flex-end;gap:.4rem;grid-column:-2;grid-row:1}
 .brand,nav,.controls,.heading,.inline,.dialog-head,.actions{display:flex;align-items:center;gap:.55rem}
 .brand{font-weight:650;letter-spacing:-.025em}.mark{color:var(--muted);font-size:1.15rem;flex:none}
 nav{gap:.2rem;padding:.18rem;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 nav button{background:transparent;border-color:transparent;color:var(--muted);padding:.35rem .7rem;font-size:.875rem}
 nav button[aria-pressed=true]{background:var(--surface);color:var(--text);border-color:var(--line);box-shadow:0 1px 3px #0002}
 main{padding:clamp(.8rem,2.5vw,2.45rem)}
+.site-footer{padding:0 clamp(.8rem,2.5vw,2.45rem) 1rem;text-align:right}
+.site-footer a,.account-privacy a{color:var(--muted);font-size:.82rem;text-underline-offset:.15em}
+.account-privacy{margin-top:.8rem}
+.privacy-page{max-width:46rem;margin:0 auto;padding:clamp(1rem,5vw,3rem);line-height:1.65}
+.privacy-nav{display:flex;gap:.8rem;flex-wrap:wrap;border:0;background:none;padding:0;margin-bottom:1.5rem}
+.privacy-nav a{color:var(--accent);text-underline-offset:.2em}
+.privacy-nav a:first-child{margin-inline-end:auto}
+.privacy-page article+article{margin-top:2.6rem;border-top:1px solid var(--line);padding-top:1.5rem}
+.privacy-page h2{margin:1.35rem 0 .35rem}
+.privacy-page p+p{margin-top:.65rem}
+#usage-pause-message{line-height:1.55}
 #startup-status{margin-bottom:1rem;padding:.65rem .8rem;border:1px solid var(--line);border-radius:8px;color:var(--muted);overflow-wrap:anywhere}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,310px);gap:clamp(1rem,2vw,2rem);align-items:start}
 .heading,.dialog-head{justify-content:space-between;margin-bottom:1.3rem}
@@ -160,6 +171,12 @@ form select{display:block;margin-top:.35rem;width:100%;font:inherit;color:inheri
 #open-settings{display:grid;place-items:center;width:2.75rem;height:2.75rem;padding:0;border:0;background:transparent;color:var(--muted);font-size:2.625rem;line-height:1}
 #open-settings:hover{color:var(--text)}
 #open-settings span{display:grid;place-items:center;width:100%;height:100%;transform:translateY(-1px)}
+#open-account{display:grid;place-items:center;width:2.75rem;height:2.75rem;padding:0;border:0;background:transparent;color:var(--muted)}
+#open-account:hover{background:var(--chip);color:var(--text)}
+.account-icon{position:relative;width:1.5rem;height:1.5rem}
+.account-icon::before,.account-icon::after{content:"";position:absolute;left:50%;transform:translateX(-50%);background:currentColor}
+.account-icon::before{top:.08rem;width:.58rem;height:.58rem;border-radius:50%}
+.account-icon::after{bottom:.08rem;width:1.22rem;height:.64rem;border-radius:.72rem .72rem .2rem .2rem}
 .planner-icon-photo{display:block;width:1.55rem;height:1.55rem;border-radius:6px;object-fit:cover}
 .mark{display:grid;place-items:center;min-width:1.55rem;min-height:1.55rem}
 .emoji-options{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.35rem}
@@ -317,6 +334,17 @@ button:disabled{cursor:default;opacity:.5}
 .filter-actions button{font-size:.8rem}
 .settings-links{margin-top:1rem;padding-top:.75rem;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
 .settings-links button{padding:.4rem .6rem;border:1px solid var(--line)}
+.account-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
+#account-email{overflow-wrap:anywhere}
+#account-profile{margin-top:.9rem;padding-top:.9rem;border-top:1px solid var(--line)}
+#account-profile-heading{margin:0 0 .65rem;font-size:.95rem}
+#account-profile-summary{display:flex;align-items:flex-start;gap:.8rem;margin-bottom:.6rem;overflow-wrap:anywhere}
+.profile-avatar{display:grid;place-items:center;flex:none;width:2.6rem;height:2.6rem;border-radius:50%;object-fit:cover;background:var(--chip);font-weight:650}
+.profile-details{min-width:0;padding-top:.18rem}
+.profile-bubble{position:relative;width:fit-content;margin-top:.38rem;padding:.45rem .65rem;background:var(--chip);border:1px solid var(--line);border-radius:.72rem;font-size:.875rem;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.profile-bubble::before{content:"";position:absolute;top:.48rem;left:-.24rem;width:.42rem;height:.42rem;background:var(--chip);border-bottom:1px solid var(--line);border-left:1px solid var(--line);transform:rotate(45deg)}
+.profile-bio-field{margin-top:.75rem}
+#account-profile-error{margin-top:.4rem;color:var(--text);font-size:.875rem}
 #settings-language-hint{margin:-.55rem 0 .75rem}
 .settings-credits{font-size:.875rem;line-height:1.6;color:var(--muted)}
 .settings-credits h3{margin:.75rem 0 .2rem;color:var(--text);font-size:inherit}
@@ -354,6 +382,7 @@ button:disabled{cursor:default;opacity:.5}
 .board-view-controls{flex-wrap:wrap;justify-content:flex-end}
 html.gallery-open .app-window{max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;background:var(--bg)}
 html.gallery-open .top{display:none}
+html.gallery-open .site-footer{display:none}
 html.gallery-open main{padding:0}
 main > #scrap-gallery{
   --book-paper:var(--day);

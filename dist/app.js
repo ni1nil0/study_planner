@@ -1,19 +1,25 @@
 const byId = (id) => document.getElementById(id);
-const storageKey = 'study-planner-v1';
-const linkPreviewsEnabled = document.documentElement.dataset.linkPreviews !== 'off' && window.location?.protocol !== 'file:';
+const storageKey = localPagesPreview ? 'study-planner-pages-preview-v1' : 'study-planner-v1';
+const previewMode = document.documentElement.dataset.linkPreviews || 'local';
 const defaultBoard = { id: 'general', name: 'General' };
 const defaultSettings = { name: 'Study Planner', language: 'en', theme: 'graphite', appearance: 'dark', iconType: 'default', iconValue: '' };
-let data = { settings: defaultSettings, boards: [defaultBoard], tasks: [], taskTags: [], tagColors: {}, scraps: [], events: [], filters: { tasks: true, events: true, hiddenTags: [], untagged: true } };
-try {
-  const saved = JSON.parse(localStorage.getItem(storageKey));
-  if (saved && Array.isArray(saved.tasks) && Array.isArray(saved.scraps)) {
+
+function emptyPlanner() {
+  return { settings: defaultSettings, boards: [defaultBoard], tasks: [], taskTags: [], tagColors: {}, scraps: [], events: [], filters: { tasks: true, events: true, hiddenTags: [], untagged: true } };
+}
+
+function readBrowserPlanner() {
+  const defaults = emptyPlanner();
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey));
+    if (!saved || !Array.isArray(saved.tasks) || !Array.isArray(saved.scraps)) return defaults;
     const events = (Array.isArray(saved.events) ? saved.events : []).map(({ tag, ...event }) => ({
       ...event,
       tags: Array.isArray(event.tags) ? event.tags : tag ? [tag] : [],
     }));
     const tags = Array.isArray(saved.taskTags) ? saved.taskTags : [];
-    data = {
-      ...data,
+    return {
+      ...defaults,
       ...saved,
       events,
       taskTags: [...new Set([...tags, ...saved.tasks.flatMap((task) => task.tags || []), ...events.flatMap((event) => event.tags)])],
@@ -21,7 +27,7 @@ try {
       boards: Array.isArray(saved.boards) ? saved.boards : [defaultBoard],
       scraps: saved.scraps.map((scrap) => ({ ...scrap, boardId: scrap.boardId || defaultBoard.id })),
       filters: {
-        ...data.filters, ...saved.filters,
+        ...defaults.filters, ...saved.filters,
         hiddenTags: Array.isArray(saved.filters?.hiddenTags) ? saved.filters.hiddenTags : [],
       },
       settings: {
@@ -30,9 +36,17 @@ try {
         ...saved.settings,
       },
     };
+  } catch {
+    return defaults;
   }
-} catch {
-  // The planner can still be used when browser storage is unavailable.
+}
+
+let data = readBrowserPlanner();
+let browserPlanner = data;
+let plannerCloud;
+
+function hasBrowserPlanner() {
+  return JSON.stringify(browserPlanner) !== JSON.stringify(emptyPlanner());
 }
 let month = new Date();
 let activeDay = '';
@@ -60,9 +74,15 @@ let draggedTask = '';
 let statusTimeout;
 let previewTimer;
 let previewRequest;
+let previewCheck = 0;
 let draftPreview;
 let suggestedTitle = '';
 const previewCache = new Map();
+let hostedPreviewCooldown;
+let lastHostedPreviewError;
+let accountUsageRetryAt = 0;
+let servicePause;
+const cloudPauseMessage = 'Account storage and automatic previews are taking a short break.';
 
 function parseWebUrl(link) {
   try {
@@ -76,6 +96,18 @@ function parseWebUrl(link) {
 function isPinterestLink(link) {
   const url = parseWebUrl(link);
   return url && (url.hostname === 'pin.it' || (/(^|\.)pinterest\.(com|co\.kr|co\.uk|ca|de|fr)$/.test(url.hostname) && url.pathname.startsWith('/pin/')));
+}
+
+function pinterestPreviewKey(link) {
+  const url = parseWebUrl(link);
+  if (!url || url.username || url.password || url.port || link.length > 2048) return '';
+  if (url.hostname === 'pin.it') {
+    const code = url.pathname.match(/^\/([A-Za-z0-9]{1,32})\/?$/)?.[1];
+    return code ? 'short:' + code : '';
+  }
+  if (!/^(?:(?:www\.)?pinterest\.(?:com|co\.kr|co\.uk|ca|de|fr)|kr\.pinterest\.com)$/.test(url.hostname)) return '';
+  const id = url.pathname.match(/^\/pin\/(?:[^/]+--)?([0-9]{1,30})\/?$/)?.[1];
+  return id ? 'pin:' + id : '';
 }
 
 function pinterestTitle(link, preview) {
@@ -129,7 +161,11 @@ function previewSetupHint(url) {
   if (window.location?.protocol === 'file:') {
     return tr('Open the planner through its local server for automatic previews. You can still save the link or add an image.');
   }
-  return linkPreviewsEnabled ? '' : tr('Automatic previews are off in this browser-only edition. You can still save the link or add an image.');
+  if (previewMode === 'off') return tr('Automatic previews are off in this browser-only edition. You can still save the link or add an image.');
+  if (previewMode !== 'pinterest') return '';
+  if (!pinterestPreviewKey(url)) return tr('The hosted planner can preview public Pinterest pins. You can still save this link.');
+  if (!plannerCloud?.state().signedIn) return tr('Sign in to load Pinterest previews. You can still save this link or add an image.');
+  return '';
 }
 
 function showDraftPreview(preview) {
@@ -143,29 +179,80 @@ function showDraftPreview(preview) {
 
 function cancelPreview() {
   clearTimeout(previewTimer);
-  previewRequest?.abort();
+  previewCheck++;
+  previewRequest?.controller.abort();
+  previewRequest = null;
 }
 
+const pinterestPreviewMessages = {
+  sign_in: 'Sign in to load Pinterest previews. You can still save this link or add an image.',
+  invalid_pin: 'The hosted planner can preview public Pinterest pins. You can still save this link.',
+  cooldown: 'Too many Pinterest previews. Try again in a few minutes or save the link now.',
+  daily_limit: 'Today’s Pinterest preview limit was reached. You can still save this link or add an image.',
+  pending: 'This pin is already being checked. You can still save the link.',
+  missing: 'No preview found. You can still save this link.',
+  disabled: 'Pinterest previews are temporarily paused. You can still save this link.',
+  capacity: 'Pinterest previews are temporarily paused. You can still save this link.',
+  cloud_paused: cloudPauseMessage,
+};
+
 async function loadPreview(url) {
-  if (previewCache.has(url)) return previewCache.get(url);
-  if (location.protocol === 'file:') throw new Error(tr('Open the planner through the local server to load previews.'));
+  const hosted = previewMode === 'pinterest';
+  const key = hosted ? pinterestPreviewKey(url) : url;
+  const cached = previewCache.get(key);
+  if (cached && cached.expires > Date.now()) return cached.preview;
+  if (previewRequest?.key === key) return previewRequest.result;
+  if (hosted && hostedPreviewCooldown?.expires > Date.now()) {
+    throw new Error(tr(pinterestPreviewMessages[hostedPreviewCooldown.reason]));
+  }
+  if (hosted && lastHostedPreviewError?.key === key && lastHostedPreviewError.expires > Date.now()) {
+    throw new Error(tr(lastHostedPreviewError.message));
+  }
+  const hint = previewSetupHint(url);
+  if (hint) throw new Error(hint);
   const controller = new AbortController();
-  previewRequest = controller;
-  const timeout = setTimeout(() => controller.abort(), 7000);
+  const request = { key, controller };
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  request.result = fetchLinkPreview(url, key, controller.signal).finally(() => {
+    clearTimeout(timeout);
+    if (previewRequest === request) previewRequest = null;
+  });
+  previewRequest = request;
+  return request.result;
+}
+
+async function fetchLinkPreview(url, key, signal) {
+  const hosted = previewMode === 'pinterest';
   try {
-    const response = await fetch('/api/preview?' + new URLSearchParams({ url }), { signal: controller.signal });
+    const response = hosted ? await plannerCloud.pinterestPreview(url, signal)
+      : await fetch('/api/preview?' + new URLSearchParams({ url }), { signal });
     const preview = await response.json().catch(() => null);
     if (!response.ok || !preview) {
-      throw new Error(tr(preview?.error || 'Could not check the preview. You can still save this link.'));
+      const fallback = 'Could not check the preview. You can still save this link.';
+      if (!hosted) throw new Error(tr(preview?.error || fallback));
+      const reason = response.status === 401 ? 'sign_in' : response.status === 402 ? 'cloud_paused'
+        : response.status === 429 && !['daily_limit', 'cooldown', 'cloud_paused'].includes(preview?.error)
+          ? 'capacity' : preview?.error;
+      const message = (Object.hasOwn(pinterestPreviewMessages, reason) && pinterestPreviewMessages[reason]) || fallback;
+      if (['daily_limit', 'cooldown', 'capacity', 'disabled'].includes(reason)) {
+        const expires = usageRetryAt(response, reason === 'disabled' ? 300 : 60);
+        hostedPreviewCooldown = { reason, expires };
+        showServicePause('preview', expires);
+      }
+      if (reason !== 'sign_in') lastHostedPreviewError = { key, message, expires: Date.now() + 15000 };
+      throw new Error(tr(message));
     }
     if (!preview.title && !preview.description && !preview.image) throw new Error(tr('No preview found. You can still save this link.'));
-    previewCache.set(url, preview);
+    if (previewCache.size >= 128) previewCache.delete(previewCache.keys().next().value);
+    previewCache.set(key, { preview, expires: Date.now() + 60 * 60 * 1000 });
     return preview;
   } catch (error) {
-    if (error instanceof TypeError) throw new Error(tr('Could not reach the preview server. You can still save this link.'));
+    if (error instanceof TypeError) {
+      const message = 'Could not reach the preview server. You can still save this link.';
+      if (hosted) lastHostedPreviewError = { key, message, expires: Date.now() + 15000 };
+      throw new Error(tr(message));
+    }
     throw error;
-  } finally {
-    clearTimeout(timeout);
   }
 }
 
@@ -182,8 +269,9 @@ byId('scrap-link').addEventListener('input', () => {
     return;
   }
   showDraftHint(tr('Loading preview…'));
+  const check = previewCheck;
   previewTimer = setTimeout(async () => {
-    const isCurrent = () => byId('scrap-dialog').open && byId('scrap-link').value.trim() === url;
+    const isCurrent = () => check === previewCheck && byId('scrap-dialog').open && byId('scrap-link').value.trim() === url;
     try {
       const preview = await loadPreview(url);
       if (isCurrent()) {
@@ -221,12 +309,36 @@ function announce(message) {
   statusTimeout = setTimeout(() => { byId('status').textContent = ''; }, 3500);
 }
 
+function cloudStoragePaused() {
+  return plannerCloud?.state().ready && accountUsageRetryAt > Date.now();
+}
+
+function plannerSaveError(message) {
+  return tr(cloudStoragePaused() ? cloudPauseMessage : message);
+}
+
 function save(next, message = '') {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(next));
-  } catch {
-    announce(tr('Could not save to this browser. Try a smaller image or free up browser storage.'));
-    return false;
+  if (plannerCloud?.state().ready) {
+    if (cloudStoragePaused()) {
+      announce(tr(cloudPauseMessage));
+      return false;
+    }
+    if (new Blob([JSON.stringify(next)]).size > plannerCloudLimit) {
+      announce(tr('Your account planner is full. Remove a few large images before saving.'));
+      return false;
+    }
+    if (!plannerCloud.save(next)) {
+      announce(tr('Wait for your account planner to finish loading, then try again.'));
+      return false;
+    }
+  } else {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {
+      announce(tr('Could not save to this browser. Try a smaller image or free up browser storage.'));
+      return false;
+    }
+    browserPlanner = next;
   }
   data = next;
   render();
@@ -1821,7 +1933,7 @@ byId('settings-form').onsubmit = async (event) => {
     }
   }
   if (save({ ...data, settings })) settingsDialog.close();
-  else error.textContent = tr('Could not save your settings. Try a smaller photo.');
+  else error.textContent = plannerSaveError('Could not save your settings. Try a smaller photo.');
 };
 function renderColorPalette(palette, selected, choose, { colors = tagPalette, collapseCustom = false } = {}) {
   const custom = element(collapseCustom ? 'details' : 'div', 'custom-color');
@@ -2061,6 +2173,8 @@ function render() {
   if (activeDay) renderDay();
   renderScraps();
   renderTagView();
+  if (plannerCloud) renderPlannerAccount(plannerCloud.state());
+  if (servicePause) renderServicePause();
 }
 
 function view(section) {
@@ -2157,7 +2271,7 @@ byId('ical-form').onsubmit = async (event) => {
       if (skipped) message.push(tr('{count} skipped', { count: skipped }));
       icalResult.textContent = message.join(' · ');
     } else {
-      icalResult.textContent = tr('Could not save these events to browser storage.');
+      icalResult.textContent = plannerSaveError('Could not save these events to browser storage.');
     }
   } catch (error) {
     if (icalDialog.open && session === importSession) icalResult.textContent = error instanceof SyntaxError ? tr('Could not read this calendar file.') : error.message;
@@ -2185,16 +2299,17 @@ byId('open-backup').onclick = () => {
   byId('backup-result').textContent = '';
   byId('backup-dialog').showModal();
 };
-byId('export-backup').onclick = () => {
+function downloadPlannerBackup(dialog) {
   const url = URL.createObjectURL(new Blob([encodePlannerBackup(data)], { type: 'application/json' }));
   const download = element('a');
   download.href = url;
   download.download = 'study-planner-backup-' + keyFor(new Date()) + '.json';
-  byId('backup-dialog').append(download);
+  dialog.append(download);
   download.click();
   download.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
+}
+byId('export-backup').onclick = () => downloadPlannerBackup(byId('backup-dialog'));
 byId('restore-form').onsubmit = async (event) => {
   event.preventDefault();
   const dialog = byId('backup-dialog');
@@ -2210,7 +2325,7 @@ byId('restore-form').onsubmit = async (event) => {
   try {
     const restored = decodePlannerBackup(await file.text());
     if (!dialog.open || input.files[0] !== file) return;
-    if (!window.confirm(tr('Replace this browser’s planner with this backup?'))) return;
+    if (!window.confirm(tr('Replace the open planner with this backup?'))) return;
     const previousBoard = activeBoard;
     activeBoard = restored.boards[0]?.id || '';
     const settings = { ...restored.settings, language: restored.settings.language ?? plannerLanguage };
@@ -2219,7 +2334,7 @@ byId('restore-form').onsubmit = async (event) => {
       result.textContent = tr('Backup restored.');
     } else {
       activeBoard = previousBoard;
-      result.textContent = tr('Could not save the backup in this browser.');
+      result.textContent = plannerSaveError('Could not save the backup.');
     }
   } catch (error) {
     if (dialog.open && input.files[0] === file) result.textContent = error instanceof SyntaxError ? tr('Could not read this backup file.') : error.message;
@@ -2534,6 +2649,8 @@ byId('scrap-form').onsubmit = async (event) => {
     error.textContent = tr('Add a title, note, link, or image.');
     return;
   }
+  clearTimeout(previewTimer);
+  previewCheck++;
   let image = scrapImageRemoved ? '' : previous?.image || '';
   if (file) {
     if (!file.type.startsWith('image/') || file.size > maxImageBytes) {
@@ -2548,8 +2665,7 @@ byId('scrap-form').onsubmit = async (event) => {
     }
   }
   let preview = draftPreview;
-  if (linkPreviewsEnabled && link && !preview) {
-    cancelPreview();
+  if (parseWebUrl(link) && !previewSetupHint(link) && !preview && scrapFields() === fields) {
     try {
       showDraft(element('p', 'hint', tr('Loading preview…')));
       preview = await loadPreview(link);
@@ -2574,8 +2690,327 @@ byId('scrap-form').onsubmit = async (event) => {
   const scraps = previous ? data.scraps.map((item) => item.id === id ? scrap : item) : [...data.scraps, scrap];
   const message = boardId === activeBoard ? '' : tr('Saved to {name}', { name: boardDisplayName(data.boards.find((board) => board.id === boardId)) });
   if (save({ ...data, scraps }, message)) byId('scrap-dialog').close();
-  else error.textContent = tr('Browser storage is full. Try a smaller image.');
+  else error.textContent = plannerSaveError('Browser storage is full. Try a smaller image.');
 };
+
+function replaceOpenPlanner(planner) {
+  hostedPreviewCooldown = undefined;
+  lastHostedPreviewError = undefined;
+  for (const dialog of document.querySelectorAll('dialog[open]')) {
+    if (!['account-dialog', 'usage-pause-dialog'].includes(dialog.id)) dialog.close();
+  }
+  activeDay = '';
+  activeTask = '';
+  activeEvent = '';
+  activeScrap = '';
+  draggedTask = '';
+  byId('task-input').value = '';
+  byId('day-input').value = '';
+  byId('status').textContent = '';
+  data = planner ?? browserPlanner;
+  activeBoard = data.boards[0]?.id || '';
+  selectedTag = data.taskTags[0] || '';
+  showingBoardOverview = false;
+  view('planner');
+  render();
+}
+
+const accountMessages = {
+  connecting: 'Connecting to account storage…',
+  'connect-error': 'Couldn’t connect. Your browser planner is still available.',
+  guest: 'Sign in to save your planner and open it on another device.',
+  redirecting: 'Opening Google sign-in…',
+  'login-error': 'Google sign-in didn’t finish. Please try again.',
+  'logout-error': 'Couldn’t sign out. Please try again.',
+  loading: 'Loading your account planner…',
+  'load-error': 'Couldn’t load your account planner. Please try again.',
+  'setup-required': 'Account storage setup is incomplete. Try again after setup.',
+  'usage-paused': cloudPauseMessage,
+  new: 'This account has a fresh planner. You can copy in this browser’s records.',
+  saving: 'Saving to your account…',
+  saved: 'Saved to your account.',
+  'save-error': 'Account save failed. Retry or download a backup before closing this tab.',
+  conflict: 'Another tab or device saved a newer copy. Back up your changes before loading that copy.',
+};
+
+const profileMessages = {
+  loading: 'Loading your profile…',
+  'load-error': 'Couldn’t load your profile.',
+  'setup-required': 'Profile storage setup is incomplete. Try again after setup.',
+  'usage-paused': cloudPauseMessage,
+  saving: 'Saving your profile…',
+  saved: 'Profile saved.',
+  'save-error': 'Couldn’t save your profile. Try again.',
+};
+let profileDraft;
+
+function renderServicePause() {
+  const { scope, until } = servicePause;
+  byId('usage-pause-message').textContent = tr(scope === 'preview'
+    ? 'Automatic Pinterest previews are paused. You can still save links and add images.'
+    : 'Account storage and automatic previews are taking a short break. Guest records are still available.');
+  const time = byId('usage-pause-time');
+  time.hidden = until <= Date.now();
+  if (!time.hidden) {
+    const formatted = new Intl.DateTimeFormat(plannerLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(until);
+    time.textContent = tr('Try again after {time}.', { time: formatted });
+  }
+}
+
+function showServicePause(scope, until) {
+  if (servicePause?.scope === scope && servicePause.until > Date.now()) return;
+  servicePause = { scope, until };
+  renderServicePause();
+  const dialog = byId('usage-pause-dialog');
+  if (!dialog.open) dialog.showModal();
+}
+
+function renderPlannerProfile({ userId, profile, profileStatus }, bothFailed) {
+  if (profileDraft && profileDraft.userId !== userId) {
+    profileDraft = null;
+    byId('account-profile-display-name').value = '';
+    byId('account-profile-photo').value = '';
+    byId('account-profile-bio-input').value = '';
+  }
+  const editing = Boolean(profileDraft);
+  const saving = Boolean(profileDraft?.saving);
+  byId('account-profile').hidden = !userId || bothFailed;
+  byId('account-profile-summary').hidden = !profile || editing;
+  byId('account-profile-name').textContent = profile?.display_name || '';
+  const bio = byId('account-profile-bio');
+  bio.textContent = profile?.bio || '';
+  bio.hidden = !profile?.bio;
+  const avatar = byId('account-profile-avatar');
+  const initial = byId('account-profile-initial');
+  const image = profile?.avatar;
+  if (image) {
+    if (avatar.getAttribute('src') !== image) avatar.setAttribute('src', image);
+  } else avatar.removeAttribute('src');
+  avatar.hidden = !image;
+  initial.hidden = Boolean(image);
+  initial.textContent = Array.from(profile?.display_name || '')[0]?.toLocaleUpperCase(plannerLocale()) || '';
+
+  const message = saving ? profileMessages.saving : profileMessages[profileStatus];
+  byId('account-profile-status').hidden = !message;
+  byId('account-profile-status').textContent = message ? tr(message) : '';
+  const edit = byId('edit-account-profile');
+  edit.hidden = editing || !['ready', 'saved', 'save-error'].includes(profileStatus);
+  edit.textContent = tr(profile ? 'Edit profile' : 'Create profile');
+  byId('retry-account-profile').hidden = bothFailed || !accountNeedsReload(profileStatus);
+  byId('account-profile-form').hidden = !editing;
+  byId('account-profile-display-name').disabled = saving;
+  byId('account-profile-bio-input').disabled = saving;
+  const photo = byId('account-profile-photo');
+  photo.disabled = saving;
+  const remove = byId('remove-account-profile-photo');
+  remove.hidden = !editing || !(photo.files.length || profileDraft.avatar);
+  remove.disabled = saving;
+  byId('cancel-account-profile').disabled = saving;
+  byId('save-account-profile').disabled = saving;
+  const error = byId('account-profile-error');
+  error.hidden = !profileDraft?.error;
+  error.textContent = profileDraft?.error ? tr(profileDraft.error) : '';
+}
+
+function configurePlannerProfile() {
+  const form = byId('account-profile-form');
+  const nameInput = byId('account-profile-display-name');
+  const photo = byId('account-profile-photo');
+  const bioInput = byId('account-profile-bio-input');
+  const edit = byId('edit-account-profile');
+  const render = () => renderPlannerAccount(plannerCloud.state());
+  const closeEditor = () => {
+    profileDraft = null;
+    nameInput.value = '';
+    photo.value = '';
+    bioInput.value = '';
+    render();
+    edit.focus();
+  };
+
+  edit.onclick = () => {
+    const { userId, profile, suggestedName } = plannerCloud.state();
+    if (!userId) return;
+    const name = profile?.display_name ?? (typeof suggestedName === 'string' ? suggestedName.trim() : '');
+    profileDraft = { userId, avatar: profile?.avatar || '' };
+    nameInput.value = Array.from(name).slice(0, 40).join('');
+    photo.value = '';
+    bioInput.value = profile?.bio || '';
+    render();
+    nameInput.focus();
+  };
+  byId('retry-account-profile').onclick = () => plannerCloud.retryProfile();
+  byId('cancel-account-profile').onclick = closeEditor;
+  byId('remove-account-profile-photo').onclick = () => {
+    if (!profileDraft || profileDraft.saving) return;
+    photo.value = '';
+    profileDraft.avatar = '';
+    profileDraft.error = '';
+    render();
+    photo.focus();
+  };
+  photo.onchange = () => {
+    if (!profileDraft) return;
+    profileDraft.error = '';
+    render();
+  };
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const draft = profileDraft;
+    if (!draft || draft.saving) return;
+    const name = nameInput.value.trim();
+    const bio = bioInput.value.trim();
+    const file = photo.files[0];
+    if (!name || Array.from(name).length > 40) {
+      draft.error = 'Enter a display name up to 40 characters.';
+      render();
+      nameInput.focus();
+      return;
+    }
+    if (Array.from(bio).length > 140) {
+      draft.error = 'Keep the bio or status to 140 characters.';
+      render();
+      bioInput.focus();
+      return;
+    }
+    if (file && (!/^image\/(png|jpeg|webp|gif|avif)$/.test(file.type) || file.size > maxImageBytes)) {
+      draft.error = 'Choose a PNG, JPEG, WebP, GIF, or AVIF image up to 20 MB.';
+      render();
+      return;
+    }
+    draft.error = '';
+    draft.saving = true;
+    render();
+    try {
+      const avatar = file ? await storeImage(file, 192, 72 * 1024) : draft.avatar;
+      if (draft !== profileDraft) return;
+      const saved = await plannerCloud.saveProfile(draft.userId, { display_name: name, avatar, bio });
+      if (saved && draft === profileDraft) closeEditor();
+    } catch {
+      draft.error = 'Could not read that photo.';
+    } finally {
+      if (draft === profileDraft) {
+        draft.saving = false;
+        render();
+      }
+    }
+  };
+}
+
+function renderPlannerAccount(state) {
+  const { email, signedIn, ready, dirty, empty, status, busy, profileStatus } = state;
+  const label = byId('account-email');
+  label.hidden = !email;
+  label.textContent = email;
+  const canImport = empty && hasBrowserPlanner();
+  const bothFailed = accountNeedsReload(status) && accountNeedsReload(profileStatus);
+  let message = accountMessages[status];
+  if (status === 'new' && !canImport) message = 'Your account planner is ready.';
+  if (bothFailed) {
+    const knownFailure = ['usage-paused', 'setup-required'].find((kind) => [status, profileStatus].includes(kind));
+    message = knownFailure ? accountMessages[knownFailure] : 'Couldn’t load your account data. Please try again.';
+  }
+  byId('account-status').textContent = tr(message);
+  byId('account-sign-in').hidden = signedIn || !['guest', 'login-error'].includes(status);
+  byId('account-import').hidden = !canImport;
+  byId('account-import').disabled = busy;
+  byId('account-retry').hidden = !accountNeedsReload(status) && !['connect-error', 'save-error'].includes(status);
+  byId('account-download').hidden = !dirty;
+  byId('account-use-cloud').hidden = !(ready && status === 'conflict');
+  byId('account-sign-out').hidden = !signedIn;
+  renderPlannerProfile(state, bothFailed);
+  byId('account-sign-out').disabled = busy || Boolean(profileDraft?.saving);
+}
+
+function configurePlannerAccount() {
+  if (!plannerCloudConfig.projectUrl || !plannerCloudConfig.publishableKey || !/^https?:$/.test(window.location?.protocol)) return;
+  const accountDialog = byId('account-dialog');
+  let returning = false;
+  let previousStatus = '';
+  try {
+    returning = sessionStorage.getItem(plannerOAuthMarker) === '1';
+    sessionStorage.removeItem(plannerOAuthMarker);
+  } catch {
+    // Login can still proceed when session storage is unavailable.
+  }
+  const callbackParams = new URLSearchParams(window.location.search);
+  const callbackHash = new URLSearchParams(window.location.hash.slice(1));
+  const oauthFailed = callbackParams.has('error') || callbackHash.has('error');
+  returning ||= oauthFailed;
+  const showAccount = () => {
+    renderPlannerAccount(plannerCloud.state());
+    if (!accountDialog.open) accountDialog.showModal();
+  };
+  const warnBeforeClosing = (event) => {
+    event.preventDefault();
+    event.returnValue = true;
+  };
+  plannerCloud = createPlannerCloud({
+    connect: () => connectPlannerCloud((until) => {
+      accountUsageRetryAt = until;
+      showServicePause('account', until);
+    }),
+    readPlanner: validatePlannerBackup,
+    emptyPlanner: () => ({ ...emptyPlanner(), settings: { ...defaultSettings, language: browserPlanner.settings.language } }),
+    oauthFailed,
+    onPlanner: replaceOpenPlanner,
+    onChange(state) {
+      renderPlannerAccount(state);
+      if (state.dirty) window.addEventListener('beforeunload', warnBeforeClosing);
+      else window.removeEventListener('beforeunload', warnBeforeClosing);
+      if (returning && !['connecting', 'loading'].includes(state.status)) {
+        returning = false;
+        if (!byId('usage-pause-dialog').open) showAccount();
+      }
+      if (state.status !== previousStatus && ['save-error', 'conflict'].includes(state.status)) {
+        announce(tr(accountMessages[state.status]));
+      }
+      previousStatus = state.status;
+    },
+  });
+  byId('open-account').hidden = false;
+  byId('open-account').onclick = showAccount;
+  configurePlannerProfile();
+  byId('account-sign-in').onclick = async () => {
+    try {
+      sessionStorage.setItem(plannerOAuthMarker, '1');
+    } catch {
+      // The account is still available from the top bar after login.
+    }
+    if (await plannerCloud.signIn() === false) {
+      try {
+        sessionStorage.removeItem(plannerOAuthMarker);
+      } catch {
+        // The status in the account dialog is still available.
+      }
+    }
+  };
+  byId('account-sign-out').onclick = () => {
+    if (plannerCloud.state().dirty && !window.confirm(tr('Sign out and discard changes that haven’t saved to your account?'))) return;
+    void plannerCloud.signOut();
+  };
+  byId('account-import').onclick = () => {
+    if (!plannerCloud.state().empty) return;
+    try {
+      save(validatePlannerBackup(browserPlanner));
+    } catch (error) {
+      byId('account-status').textContent = error.message;
+    }
+  };
+  byId('account-retry').onclick = () => plannerCloud.retry();
+  byId('account-download').onclick = () => downloadPlannerBackup(accountDialog);
+  byId('account-use-cloud').onclick = () => {
+    if (window.confirm(tr('Load the account copy and discard unsaved changes in this tab?'))) void plannerCloud.useCloud();
+  };
+  window.addEventListener('online', () => {
+    if (plannerCloud.state().status === 'save-error') void plannerCloud.retry();
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) plannerCloud.resetRedirect();
+  });
+  void plannerCloud.start();
+}
 
 render();
 byId('startup-status').hidden = true;
+configurePlannerAccount();

@@ -1,0 +1,4 @@
+project_id = "study-planner"
+
+[functions.pinterest-preview]
+verify_jwt = true

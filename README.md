@@ -1,13 +1,49 @@
 # icp_01_vibecoding_project
 
-Study Planner is a monthly calendar with drag-and-drop task scheduling and a moodboard for notes, images, and links. Tasks and scraps are saved in your browser.
+Study Planner is a monthly calendar with drag-and-drop task scheduling and a moodboard for notes, images, and links. Guests save data in their browser. Google sign-in enables account storage when Supabase is configured.
 
 ## Run locally
 
 From the repository root, run `python3 server.py` and open link in local browser. No third-party Python packages are required. Link previews use your internet connection to read public pages.
 
+### Preview GitHub Pages before committing
+
+Run `node scripts/prepare-pages.mjs --preview` and open `http://127.0.0.1:8000/pages-preview/` with the local Python server running. Re-run the build command after changes. The preview keeps browser records and its Google session separate from the regular local planner. Signed-in records use the configured Supabase project.
+
+Add `http://127.0.0.1:8000/pages-preview/` to Supabase Authentication → URL Configuration → Redirect URLs before testing Google sign-in. Use the same URL in the browser, including its trailing slash. To exercise the hosted Pinterest function from this preview, deploy it and set the `PINTEREST_PREVIEW_ALLOW_LOCAL` function secret to `true`. The regular local planner can still preview public Pinterest links using the Python server.
+
+## Google sign-in and account storage
+
+1. Run [`supabase/planners.sql`](supabase/planners.sql) in the project's Supabase SQL Editor. Signed-in users can access their own planner and profile. Run the updated file again if an earlier version of the schema is already installed.
+2. In Google Auth Platform, create a **Web application** OAuth client. Add the site's origin (`https://ni1nil0.github.io` for this project's Pages build) and use the Supabase Google provider's callback URL as the authorized redirect URI.
+3. Enable Google in Supabase Authentication and enter the Google Client ID and Client Secret there. Add `https://ni1nil0.github.io/icp_01_vibecoding_project/` as the Site URL and an allowed redirect URL in Supabase. To test the Python edition, add `http://127.0.0.1:8000/` as an allowed redirect URL.
+4. Set the Supabase Project URL and publishable key in [`dist/cloud-config.js`](dist/cloud-config.js). Keep the Google Client Secret in the Supabase dashboard.
+
+Open the person icon next to Settings to sign in. Select **Create profile** to set a display name, an optional photo, and a bio or status of up to 140 characters. An empty account can copy in the browser's existing planner. Sign out to return to the browser's planner. If two devices save different changes, download a backup of the current edits before loading the newer server copy.
+
+For a public Google OAuth configuration, use the [Study Planner Privacy Policy](https://ni1nil0.github.io/icp_01_vibecoding_project/privacy.html) as the privacy policy URL in Google Auth Platform.
+
+## Hosted Pinterest previews
+
+1. Apply [`supabase/pinterest-previews.sql`](supabase/pinterest-previews.sql) in the Supabase SQL Editor for the planner project.
+2. Deploy the `pinterest-preview` Edge Function to the same project with `supabase functions deploy pinterest-preview --project-ref <project-ref>`. Leave JWT verification enabled. Its default browser origin is `https://ni1nil0.github.io`. Set the `PINTEREST_PREVIEW_ORIGIN` function secret if the site moves.
+3. Build GitHub Pages with `node scripts/prepare-pages.mjs`. Signed-in users can load previews for public pins. Anyone can save a link without a preview.
+
+The function allows eight new lookups per account per minute. The next request starts a ten-minute cooldown. The whole project can start 150 new lookups per UTC day. A lookup makes at most four bounded Pinterest requests, including short-link redirects and metadata fallback through Pinterest's public widget or pin page. Results are cached for seven days, and unavailable results for fifteen minutes. Thumbnails load directly from Pinterest. To pause the service, set the `PINTEREST_PREVIEWS_ENABLED` function secret to `false`.
+
+These limits control outbound Pinterest traffic. Supabase meters Edge Function invocations, including cached and rejected responses that reach the function. Use the Free plan or keep Spend Cap enabled on a paid plan that supports it. [Supabase invocation quotas and billing](https://supabase.com/docs/guides/platform/manage-your-usage/edge-function-invocations)
+
+The planner displays a short-break dialog for preview limits and readable Supabase quota responses. A browser holds further requests for the affected feature until the retry time. Guest records stay available while the static site is reachable.
+
 <!-- BEGIN UPDATE HISTORY -->
 ## Update history
+
+### v4.0
+
+- Open your planner and moodboards on another device with Google sign-in. Set a profile name and photo, and add a short bio or status in a speech bubble.
+- Load previews and suggested titles for public Pinterest pins in the hosted moodboard, including regional and pin.it links.
+- Pause account requests or automatic previews when the service reaches a usage limit, and show when to try again.
+- Read the Privacy Policy in English or Korean from the planner or the Account window.
 
 ### v3.3
 

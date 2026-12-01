@@ -1,0 +1,4 @@
+client_secret_*.apps.googleusercontent.com.json
+/dist/pages-preview/
+/supabase/.temp/
+.DS_Store

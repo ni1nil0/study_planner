@@ -181,6 +181,16 @@ const releaseHistory = [
     releaseNote('Switch between English and Korean in Settings, including localized dates, dialogs, monthly recaps, and update history. Preview the language before saving it.',
       '설정에서 영어와 한국어를 바꿔 쓸 수 있어요. 날짜, 팝업, 월간 기록, 업데이트 기록도 고른 언어로 보여요. 화면에서 먼저 써 보고 설정을 저장하면 다음에도 같은 언어로 열려요.'),
   ],
+  ['v4.0',
+    releaseNote('Open your planner and moodboards on another device with Google sign-in. Set a profile name and photo, and add a short bio or status in a speech bubble.',
+      'Google로 로그인하면 다른 기기에서도 플래너와 무드보드를 이어서 쓸 수 있어요. 프로필 이름과 사진을 설정하고, 소개나 상태 메시지를 말풍선으로 띄울 수 있어요.'),
+    releaseNote('Load previews and suggested titles for public Pinterest pins in the hosted moodboard, including regional and pin.it links.',
+      '배포된 무드보드에서도 공개 Pinterest 핀의 이미지와 제목을 불러올 수 있어요. 지역별 주소와 pin.it 공유 링크도 지원해요.'),
+    releaseNote('Pause account requests or automatic previews when the service reaches a usage limit, and show when to try again.',
+      '서비스 사용량 한도에 도달하면 계정 저장이나 자동 미리보기 요청을 잠시 멈추고 다시 시도할 수 있는 시간을 안내해요.'),
+    releaseNote('Read the Privacy Policy in English or Korean from the planner or the Account window.',
+      '플래너와 계정 창에서 한국어 또는 영어로 개인정보처리방침을 읽을 수 있어요.'),
+  ],
 ];
 
 if (typeof module === 'object') module.exports = { releaseHistory, unreleasedChanges, koreanReleaseNotes };
