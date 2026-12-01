@@ -1,5 +1,6 @@
 begin;
 
+-- Keep shared caches and usage counters private. The Edge Function accesses them through the RPCs below.
 create schema if not exists planner_preview;
 revoke all on schema planner_preview from public, anon, authenticated;
 
@@ -99,6 +100,7 @@ begin
 end;
 $$;
 
+-- Store a preview only if the caller still owns that cache reservation.
 create or replace function public.finish_pinterest_preview(p_pin text, p_ticket uuid, p_payload jsonb)
 returns void language sql security definer set search_path = '' as $$
   update planner_preview.cache

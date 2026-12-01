@@ -13,6 +13,7 @@ const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 const history = readme.match(/<!-- BEGIN UPDATE HISTORY -->([\s\S]+)<!-- END UPDATE HISTORY -->/)?.[1].trim();
 if (!history) throw new Error('Run node scripts/update-readme.mjs before preparing GitHub Pages.');
 
+// Reuse the local preview path so its browser data remains available across builds.
 const preview = process.argv.includes('--preview');
 const output = preview ? fileURLToPath(new URL('pages-preview/', source))
   : mkdtempSync(join(tmpdir(), 'study-planner-pages-'));

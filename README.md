@@ -1,16 +1,68 @@
-# icp_01_vibecoding_project
+# Study Planner
 
-Study Planner is a monthly calendar with drag-and-drop task scheduling and a moodboard for notes, images, and links. Guests save data in their browser. Google sign-in enables account storage when Supabase is configured.
+Study Planner is a monthly calendar and moodboard built with plain HTML, CSS, and JavaScript. Guests save records in their browser. Google sign-in lets users save their planner and profile to an account and open them on another device.
+
+[Open Study Planner](https://ni1nil0.github.io/icp_01_vibecoding_project/) · [Privacy Policy](https://ni1nil0.github.io/icp_01_vibecoding_project/privacy.html)
+
+- Schedule tasks by dragging them onto dates, add calendar events, and filter both by tag.
+- Collect links, images, and notes in moodboards. Open a board as a scrapbook and arrange notes on its pages.
+- Import one-time calendar events from iCalendar or CSV, export a monthly recap as a PNG, and back up the planner as JSON.
 
 ## Run locally
 
-From the repository root, run `python3 server.py` and open link in local browser. No third-party Python packages are required. Link previews use your internet connection to read public pages.
+Start the Python server from the repository root.
+
+```sh
+python3 server.py
+```
+
+Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/). Python’s standard library serves the app and fetches public link metadata for scrap previews. Use Ctrl+C in the terminal to stop the server.
 
 ### Preview GitHub Pages before committing
 
 Run `node scripts/prepare-pages.mjs --preview` and open `http://127.0.0.1:8000/pages-preview/` with the local Python server running. Re-run the build command after changes. The preview keeps browser records and its Google session separate from the regular local planner. Signed-in records use the configured Supabase project.
 
 Add `http://127.0.0.1:8000/pages-preview/` to Supabase Authentication → URL Configuration → Redirect URLs before testing Google sign-in. Use the same URL in the browser, including its trailing slash. To exercise the hosted Pinterest function from this preview, deploy it and set the `PINTEREST_PREVIEW_ALLOW_LOCAL` function secret to `true`. The regular local planner can still preview public Pinterest links using the Python server.
+
+## How the app works
+
+- **Planner data.** [app.js](dist/app.js) owns the open planner and routes changes to browser storage or the signed-in account. [cloud.js](dist/cloud.js) keeps the account planner separate from guest records and sends account changes to Supabase. Each saved planner has a revision ID to catch edits made from another device.
+- **Hosting.** `main` is the source branch. Edit the browser files in `dist/`. The Pages build copies the HTML and assets to a separate directory for `gh-pages`. It fingerprints CSS and JavaScript so the same public URL can load updated assets.
+- **Link previews.** The Python edition uses its local `/api/preview` endpoint. GitHub Pages uses the Supabase `pinterest-preview` Edge Function for signed-in Pinterest previews. The function handles the cache and usage limits before fetching Pinterest metadata.
+
+## Source guide
+
+### Browser app
+
+| File | What it does |
+| --- | --- |
+| [dist/index.html](dist/index.html) | Defines the planner, moodboard, scrapbook, account, and settings markup. |
+| [dist/style.css](dist/style.css) | Styles the layout, themes, calendar, dialogs, and scrapbook animations. |
+| [dist/app.js](dist/app.js) | Connects the interface to its state and handles editing, drag and drop, storage, and rendering. |
+| [dist/cloud.js](dist/cloud.js) | Connects to Supabase for Google sign-in, profiles, account saves, and hosted Pinterest requests. |
+| [dist/cloud-config.js](dist/cloud-config.js) | Holds the public Supabase project URL and publishable key. |
+| [dist/i18n.js](dist/i18n.js) | Contains Korean translations and resolves the system, English, or Korean language setting. |
+| [dist/backup.js](dist/backup.js) | Encodes and validates planner backups. The same validator checks planner records read from Supabase. |
+| [dist/ical.js](dist/ical.js) | Converts supported one-time iCalendar events into planner events. |
+| [dist/calendar-csv.js](dist/calendar-csv.js) | Reads CSV calendar imports with `Subject` and `Start Date` columns. Also validates dates in planner backups. |
+| [dist/receipt.js](dist/receipt.js) | Draws the monthly recap preview and PNG on a canvas. |
+| [dist/releases.js](dist/releases.js) | Defines English and Korean update notes for the app and the generated README history. |
+| [dist/privacy.html](dist/privacy.html) | Publishes the bilingual privacy policy as a standalone page. |
+
+### Server, database, and maintenance
+
+| File | What it does |
+| --- | --- |
+| [server.py](server.py) | Serves `dist/` locally and builds previews from public page metadata. |
+| [supabase/config.toml](supabase/config.toml) | Configures the Pinterest Edge Function and its JWT verification setting. |
+| [supabase/planners.sql](supabase/planners.sql) | Creates planner and profile tables with per-account access rules. |
+| [supabase/pinterest-previews.sql](supabase/pinterest-previews.sql) | Creates the preview cache, request counters, and database functions used by the Edge Function. |
+| [supabase/functions/pinterest-preview/index.ts](supabase/functions/pinterest-preview/index.ts) | Connects the hosted function to Supabase authentication, secrets, and database calls. |
+| [supabase/functions/pinterest-preview/preview.mjs](supabase/functions/pinterest-preview/preview.mjs) | Parses Pin URLs, follows allowed share redirects, and extracts preview data from Pinterest. |
+| [scripts/prepare-pages.mjs](scripts/prepare-pages.mjs) | Produces the public Pages build or the local `--preview` build. |
+| [scripts/update-readme.mjs](scripts/update-readme.mjs) | Refreshes the README’s update history from `dist/releases.js`. |
+| [AGENTS.md](AGENTS.md) | Describes release notes, version numbers, and the Pages publishing workflow. |
+| [.gitignore](.gitignore) | Excludes local preview files, Supabase CLI state, and downloaded Google credentials. |
 
 ## Google sign-in and account storage
 

@@ -17,6 +17,7 @@ window.addEventListener('error', (event) => {
   }
 }, true);
 </script>
+<!-- These deferred scripts share one scope. Load the helpers before app.js binds the interface. -->
 <script defer src="i18n.js"></script>
 <script defer src="ical.js"></script>
 <script defer src="calendar-csv.js"></script>

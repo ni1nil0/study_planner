@@ -5,6 +5,7 @@ const env = (name: string) => Deno.env.get(name);
 const url = env('SUPABASE_URL')!;
 const keyFrom = (name: string) => JSON.parse(env(name) ?? '{}').default as string | undefined;
 const options = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
+// Use the public client for identity checks and keep the privileged cache calls in the Edge Function.
 const auth = createClient(url, keyFrom('SUPABASE_PUBLISHABLE_KEYS') ?? env('SUPABASE_ANON_KEY')!, options);
 const admin = createClient(url, keyFrom('SUPABASE_SECRET_KEYS') ?? env('SUPABASE_SERVICE_ROLE_KEY')!, options);
 

@@ -1,3 +1,4 @@
+// Return browser-local dates and times while retaining all-day calendar dates as written.
 function readIcalDate(field) {
   const match = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/.exec(field.value);
   if (!match) throw new Error(tr('Invalid calendar date.'));
@@ -48,6 +49,7 @@ function readIcalEvent(fields) {
 
   let endDate = end.date;
   if (!start.time && fields.DTEND && endDate > start.date) {
+    // iCalendar uses an exclusive end date for all-day events. The planner displays the last included day.
     const exclusiveEnd = Date.parse(endDate + 'T00:00:00Z');
     endDate = new Date(exclusiveEnd - 86400000).toISOString().slice(0, 10);
   }
@@ -58,6 +60,7 @@ function readIcalEvent(fields) {
 }
 
 function parseIcal(text) {
+  // Join folded lines before reading VEVENT fields and skip nested components such as alarms.
   const lines = text.replace(/^\uFEFF/, '').replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
   if (lines[0]?.trim().toUpperCase() !== 'BEGIN:VCALENDAR' ||
       lines.findLast((line) => line.trim())?.trim().toUpperCase() !== 'END:VCALENDAR') {

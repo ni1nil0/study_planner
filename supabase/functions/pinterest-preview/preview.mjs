@@ -7,6 +7,7 @@ const widgetEndpoint = 'https://widgets.pinterest.com/v3/pidgets/pins/info/';
 const widgetCallback = 'studyPlannerPinPreview';
 const redirects = new Set([301, 302, 303, 307, 308]);
 
+// Convert pin links to stable cache keys and rebuild each allowed fetch URL without share parameters.
 export function parsePinterestLink(value) {
   if (typeof value !== 'string' || value.length > 2048) return null;
   let url;
@@ -123,6 +124,7 @@ function widgetPreview(text, id) {
 
 /** @param {(attempts: {stage: string, status: number | string}[]) => void} [reportFailure] */
 export async function fetchPinterestPreview(pin, fetcher = fetch, reportFailure = () => {}) {
+  // Share redirects and metadata fallbacks consume the same request budget and deadline.
   const deadline = AbortSignal.timeout(5500);
   const attempts = [];
   const unavailable = () => {
@@ -205,6 +207,7 @@ export async function fetchPinterestPreview(pin, fetcher = fetch, reportFailure 
   return Object.values(preview).some(Boolean) ? preview : unavailable();
 }
 
+// Check the browser origin and account, then reserve a cache entry before going to Pinterest.
 export function createPinterestHandler({ origin, localOrigin, isEnabled, authenticate, reserve, finish, lookup = fetchPinterestPreview }) {
   return async (request) => {
     const requestOrigin = request.headers.get('Origin');

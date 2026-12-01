@@ -1,3 +1,5 @@
+"""Serve the browser app and its local metadata preview endpoint."""
+
 import http.client
 import ipaddress
 import json
@@ -40,6 +42,7 @@ class Metadata(HTMLParser):
 
 
 def fetch_preview(url, *, oembed=False):
+    """Read bounded metadata from public URLs and validate every redirect before connecting."""
     accept = 'application/json' if oembed else 'text/html'
     content_types = ('application/json',) if oembed else ('text/html', 'application/xhtml+xml')
     check_redirected_pin = not oembed and urlsplit(url).netloc.lower() == 'pin.it'
@@ -148,6 +151,7 @@ def try_oembed(endpoint):
 
 
 def preview(url):
+    """Use provider metadata when available, then fill in missing fields from the public page."""
     parts = urlsplit(url)
     endpoint = pinterest_endpoint(parts)
     if (
@@ -172,6 +176,8 @@ def preview(url):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    """Serve dist/ and expose public link previews at /api/preview."""
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(Path(__file__).resolve().parent / 'dist'), **kwargs)
 

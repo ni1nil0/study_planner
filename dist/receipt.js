@@ -1,3 +1,4 @@
+// Count each task once in the overall total and once under each distinct tag it has.
 function summarizeReceiptItems(items) {
   const tags = new Map();
   let done = 0;

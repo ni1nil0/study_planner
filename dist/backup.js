@@ -13,6 +13,7 @@ function decodePlannerBackup(text) {
   return validatePlannerBackup(backup.planner);
 }
 
+// Backups and cloud snapshots share a planner shape. Accept an omitted language from older exports.
 function validatePlannerBackup(saved) {
   if (!saved || typeof saved !== 'object') throw new Error(tr('Choose a Study Planner backup file.'));
   const isText = (value) => typeof value === 'string';

@@ -1,5 +1,6 @@
 begin;
 
+-- One planner snapshot per account. The browser uses revision to detect edits from other devices.
 create table if not exists public.study_planners (
   user_id uuid primary key references auth.users (id) on delete cascade,
   revision uuid not null,
@@ -24,6 +25,7 @@ create policy "Update own planner" on public.study_planners
 for update to authenticated using ((select auth.uid()) = user_id)
 with check ((select auth.uid()) = user_id);
 
+-- Keep profile edits independent of planner saves and backup imports.
 create table if not exists public.study_planner_profiles (
   user_id uuid primary key references auth.users (id) on delete cascade,
   display_name text not null check (char_length(btrim(display_name)) between 1 and 40),

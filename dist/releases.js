@@ -8,6 +8,7 @@ function releaseNote(english, korean) {
 // Collect user-facing changes here until the next release.
 const unreleasedChanges = [];
 
+// Keep releases in chronological order. The app and README show the newest entries first.
 const releaseHistory = [
   ['v1.0',
     releaseNote('Created the monthly planner. Add tasks by clicking a date or drag them from the task list onto the calendar.',

@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import releases from '../dist/releases.js';
 
+// Replace the marked history block and keep hand-written README sections intact.
 const { releaseHistory, unreleasedChanges } = releases;
 const entries = [...releaseHistory].reverse();
 if (unreleasedChanges.length) entries.unshift(['Unreleased', ...unreleasedChanges]);

@@ -416,6 +416,7 @@ function plannerLocale() {
   return plannerLanguage === 'ko' ? 'ko-KR' : 'en-US';
 }
 
+// Explicit choices take precedence. The system option maps the browser's preferred language to English or Korean.
 function resolvePlannerLanguage(preference) {
   if (preference === 'en' || preference === 'ko') return preference;
   const systemLanguage = window.navigator?.language || window.navigator?.languages?.[0] || '';

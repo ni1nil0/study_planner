@@ -2,6 +2,7 @@ const plannerCloudLimit = 9 * 1024 * 1024;
 const localPagesPreview = document.documentElement.dataset.localPreview === 'true';
 const plannerOAuthMarker = localPagesPreview ? 'study-planner-pages-preview-oauth' : 'study-planner-oauth';
 
+// Services can send Retry-After as seconds or as an HTTP date. Use a fallback for missing headers.
 function usageRetryAt(response, fallbackSeconds) {
   const now = Date.now();
   const value = response.headers.get('Retry-After');
@@ -26,6 +27,7 @@ function loadPlannerCloudSdk() {
   });
 }
 
+// Construct the Supabase transport for sign-in, per-account records, and hosted Pinterest previews.
 async function connectPlannerCloud(onPause = () => {}) {
   const { projectUrl, publishableKey } = plannerCloudConfig;
   const url = new URL(projectUrl);
@@ -119,6 +121,7 @@ async function connectPlannerCloud(onPause = () => {}) {
       if (error) throw error;
     },
     async write(userId, expected, revision, planner) {
+      // Match the last known revision so a write from a second device can be detected.
       const table = client.from('study_planners');
       const { data, error } = await (expected
         ? table.update({ revision, planner }).eq('user_id', userId).eq('revision', expected)
@@ -143,6 +146,7 @@ function accountNeedsReload(status) {
   return ['load-error', 'setup-required', 'usage-paused'].includes(status);
 }
 
+// Manage the current account and its save queue. UI callbacks keep the controller independent of the DOM.
 function createPlannerCloud({ connect, onChange, onPlanner, readPlanner, emptyPlanner, oauthFailed = false }) {
   let remote;
   let account;
@@ -231,6 +235,7 @@ function createPlannerCloud({ connect, onChange, onPlanner, readPlanner, emptyPl
     notify();
     try {
       while (account === current && current.pending) {
+        // Retry the same snapshot and revision after a failed response before sending newer edits.
         const attempt = current.attempt ??= { value: current.pending, revision: crypto.randomUUID() };
         const written = await remote.write(current.user.id, current.revision, attempt.revision, attempt.value);
         if (account !== current) return;

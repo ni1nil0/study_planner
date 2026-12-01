@@ -8,6 +8,7 @@ function emptyPlanner() {
   return { settings: defaultSettings, boards: [defaultBoard], tasks: [], taskTags: [], tagColors: {}, scraps: [], events: [], filters: { tasks: true, events: true, hiddenTags: [], untagged: true } };
 }
 
+// Normalize older browser records at startup, including single-tag events and scraps saved before boards existed.
 function readBrowserPlanner() {
   const defaults = emptyPlanner();
   try {
@@ -196,6 +197,7 @@ const pinterestPreviewMessages = {
   cloud_paused: cloudPauseMessage,
 };
 
+// Reuse a preview already in flight when the user saves a scrap before the automatic lookup finishes.
 async function loadPreview(url) {
   const hosted = previewMode === 'pinterest';
   const key = hosted ? pinterestPreviewKey(url) : url;
@@ -290,6 +292,7 @@ byId('scrap-link').addEventListener('input', () => {
 byId('scrap-dialog').addEventListener('close', cancelPreview);
 
 const number = (value) => String(value).padStart(2, '0');
+// Calendar dates follow the device's local day so they stay stable around UTC midnight.
 const keyFor = (date) => [date.getFullYear(), number(date.getMonth() + 1), number(date.getDate())].join('-');
 const plannerDisplayName = () => data.settings.name === defaultSettings.name ? tr(defaultSettings.name) : data.settings.name;
 const boardDisplayName = (board) => board.id === defaultBoard.id && board.name === defaultBoard.name ? tr(board.name) : board.name;
@@ -317,6 +320,8 @@ function plannerSaveError(message) {
   return tr(cloudStoragePaused() ? cloudPauseMessage : message);
 }
 
+// Route edits to the active account or the guest copy. A successful return means the UI can render the edit.
+// Account writes finish asynchronously and the account window reports whether they reached Supabase.
 function save(next, message = '') {
   if (plannerCloud?.state().ready) {
     if (cloudStoragePaused()) {
@@ -404,6 +409,7 @@ function lastCalendarDay(event) {
   return keyFor(day);
 }
 
+// Each week reuses the first free lane for nonoverlapping spans. Day cells reserve only the lanes they need.
 function appendWeekBars(fragment, week, row) {
   const laneEnds = [];
   const columnLanes = [];
@@ -1195,6 +1201,7 @@ function combinedPostitText(postits) {
   return postits.map(({ text }) => text).join('\n\n');
 }
 
+// Keep positioned scrapbook notes compatible with the plain note text used by the scrap editor.
 function scrapPostits(scrap) {
   const postits = scrap.postits;
   if (Array.isArray(postits) && postits.every((postit) => postit && typeof postit.id === 'string'
@@ -1828,6 +1835,7 @@ function savedPlannerLanguage() {
   return plannerLanguages.includes(data.settings.language) ? data.settings.language : defaultSettings.language;
 }
 
+// The open dialog previews its current choice. Closing it returns the app to the saved preference.
 function renderSettings() {
   const savedLanguage = savedPlannerLanguage();
   const chosenLanguage = settingsDialog.open ? settingsLanguage.value : savedLanguage;
@@ -2499,6 +2507,7 @@ function mayCloseScrap() {
 
 const dialogViewport = window.visualViewport;
 if (dialogViewport) {
+  // Use the visible viewport to keep dialogs within reach when a mobile keyboard opens.
   const updateDialogViewport = () => {
     const style = document.documentElement.style;
     style.setProperty('--dialog-viewport-top', dialogViewport.offsetTop + 'px');
@@ -2701,6 +2710,7 @@ byId('scrap-form').onsubmit = async (event) => {
   else error.textContent = plannerSaveError('Browser storage is full. Try a smaller image.');
 };
 
+// Clear view and editor state when switching between account and guest records.
 function replaceOpenPlanner(planner) {
   hostedPreviewCooldown = undefined;
   lastHostedPreviewError = undefined;

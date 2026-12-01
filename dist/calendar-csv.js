@@ -1,3 +1,4 @@
+// Parse quoted fields before splitting rows so commas and newlines inside a field are preserved.
 function readCalendarCsvRows(text) {
   const rows = [];
   let row = [];
@@ -51,6 +52,7 @@ function calendarCsvTime(value) {
   return String(hour).padStart(2, '0') + ':' + match[2];
 }
 
+// Convert rows to the same dated event shape used by the iCalendar importer.
 function parseCalendarCsv(text) {
   const [firstRow, ...rows] = readCalendarCsvRows(text);
   const headers = firstRow?.map((value) => value.trim().toLowerCase()) || [];
