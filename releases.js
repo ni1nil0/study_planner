@@ -191,6 +191,12 @@ const releaseHistory = [
     releaseNote('Read the Privacy Policy in English or Korean from the planner or the Account window.',
       '플래너와 계정 창에서 한국어 또는 영어로 개인정보처리방침을 읽을 수 있어요.'),
   ],
+  ['v4.1',
+    releaseNote('Follow the system language by default, opening in Korean for Korean browser preferences and in English otherwise.',
+      '기본 언어를 시스템 언어로 설정했어요. 브라우저의 선호 언어가 한국어면 한국어로, 그 외에는 영어로 열려요.'),
+    releaseNote('Fix Pinterest previews for share links that go through Pinterest’s short-link redirect.',
+      'Pinterest 공유 링크가 중간 주소를 거치는 경우에도 핀 미리보기를 불러오도록 수정했어요.'),
+  ],
 ];
 
 if (typeof module === 'object') module.exports = { releaseHistory, unreleasedChanges, koreanReleaseNotes };

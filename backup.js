@@ -39,7 +39,7 @@ function validatePlannerBackup(saved) {
     }
   }
   if (!Array.isArray(saved.taskTags) || !saved.taskTags.every(isText) || !isText(saved.settings?.name)
-      || (saved.settings.language !== undefined && !['en', 'ko'].includes(saved.settings.language))
+      || (saved.settings.language !== undefined && !plannerLanguages.includes(saved.settings.language))
       || !['light', 'dark', 'system'].includes(saved.settings.appearance)
       || !['graphite', 'midnight', 'forest', 'plum', 'rose'].includes(saved.settings.theme)
       || !['default', 'emoji', 'photo'].includes(saved.settings.iconType)

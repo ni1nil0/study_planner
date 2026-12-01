@@ -1,5 +1,6 @@
 // English message text is also the fallback when a Korean translation is unavailable.
 const koreanMessages = {
+  "System language": "시스템 언어",
   "Privacy Policy": "개인정보처리방침",
   "Taking a short break": "잠시 쉬어가는 중",
   "Close": "닫기",
@@ -402,6 +403,7 @@ const koreanMessages = {
   "scraps": "스크랩"
 };
 
+const plannerLanguages = ['system', 'en', 'ko'];
 let plannerLanguage = '';
 
 function tr(message, values) {
@@ -414,8 +416,14 @@ function plannerLocale() {
   return plannerLanguage === 'ko' ? 'ko-KR' : 'en-US';
 }
 
+function resolvePlannerLanguage(preference) {
+  if (preference === 'en' || preference === 'ko') return preference;
+  const systemLanguage = window.navigator?.language || window.navigator?.languages?.[0] || '';
+  return /^ko(?:-|$)/i.test(systemLanguage) ? 'ko' : 'en';
+}
+
 function applyPlannerLanguage(value) {
-  const language = value === 'ko' ? 'ko' : 'en';
+  const language = resolvePlannerLanguage(value);
   if (language === plannerLanguage) return false;
   plannerLanguage = language;
   document.documentElement.lang = language;

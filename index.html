@@ -6,7 +6,7 @@
 <meta id="page-color-scheme" name="color-scheme" content="light dark">
 <title data-i18n="Study Planner">Study Planner</title>
 <meta name="description" content="A monthly calendar, task list, and moodboard for studying.">
-<link rel="stylesheet" href="style.css?v=559f2aebbaeb">
+<link rel="stylesheet" href="style.css?v=91e96fc15adb">
 <script>
 window.addEventListener('error', (event) => {
   const status = document.getElementById('startup-status');
@@ -17,15 +17,15 @@ window.addEventListener('error', (event) => {
   }
 }, true);
 </script>
-<script defer src="i18n.js?v=7e2e97851ed2"></script>
+<script defer src="i18n.js?v=5275cb80209b"></script>
 <script defer src="ical.js?v=e5f6a3f35f2f"></script>
 <script defer src="calendar-csv.js?v=1fbdb7ea759b"></script>
-<script defer src="backup.js?v=f67e5c00903f"></script>
+<script defer src="backup.js?v=4585b61e8510"></script>
 <script defer src="receipt.js?v=085db52f4988"></script>
-<script defer src="releases.js?v=a2b9801d042e"></script>
+<script defer src="releases.js?v=0b7b5923e55c"></script>
 <script defer src="cloud-config.js?v=f81f4c544ec2"></script>
 <script defer src="cloud.js?v=eb966abf66ee"></script>
-<script defer src="app.js?v=95cdb825c2d3"></script>
+<script defer src="app.js?v=c38954cf8f63"></script>
 </head>
 <body>
 <div class="app-window">
@@ -33,8 +33,8 @@ window.addEventListener('error', (event) => {
 <div class="titlebar"><span class="window-lights" aria-hidden="true"><i></i><i></i><i></i></span><div class="brand"><span id="planner-icon" class="mark" aria-hidden="true">▦</span><span id="planner-name">Study Planner</span></div></div>
 <nav aria-label="Views" data-i18n-aria-label="Views"><button id="planner-tab" aria-pressed="true" data-i18n="Planner">Planner</button><button id="board-tab" aria-pressed="false" data-i18n="Moodboard">Moodboard</button></nav>
 <div class="header-actions">
-<button id="open-account" type="button" aria-haspopup="dialog" aria-controls="account-dialog" aria-label="Account" title="Account" hidden data-i18n-aria-label="Account" data-i18n-title="Account"><span class="account-icon" aria-hidden="true"></span></button>
-<button id="open-settings" type="button" aria-haspopup="dialog" aria-controls="settings-dialog" aria-label="Settings" title="Settings" data-i18n-aria-label="Settings" data-i18n-title="Settings"><span aria-hidden="true">⚙︎</span></button>
+<button id="open-account" type="button" aria-haspopup="dialog" aria-controls="account-dialog" aria-label="Account" title="Account" hidden data-i18n-aria-label="Account" data-i18n-title="Account"><span class="header-icon account-icon" aria-hidden="true"></span></button>
+<button id="open-settings" type="button" aria-haspopup="dialog" aria-controls="settings-dialog" aria-label="Settings" title="Settings" data-i18n-aria-label="Settings" data-i18n-title="Settings"><span class="header-icon settings-icon" aria-hidden="true"></span></button>
 </div>
 </header>
 <main>
@@ -238,7 +238,7 @@ window.addEventListener('error', (event) => {
 <dialog id="settings-dialog">
 <header class="dialog-head"><h2 id="settings-heading" data-i18n="Settings">Settings</h2><button class="close" aria-label="Close settings" data-i18n-aria-label="Close settings">×</button></header>
 <form id="settings-form">
-<label><span data-i18n="Language">Language</span><select id="settings-language" aria-describedby="settings-language-hint"><option value="en" lang="en">English</option><option value="ko" lang="ko">한국어</option></select></label>
+<label><span data-i18n="Language">Language</span><select id="settings-language" aria-describedby="settings-language-hint"><option value="system" data-i18n="System language">System language</option><option value="en" lang="en">English</option><option value="ko" lang="ko">한국어</option></select></label>
 <p id="settings-language-hint" class="hint" role="status" data-i18n="Save settings to keep this language." hidden>Save settings to keep this language.</p>
 <label><span data-i18n="Planner name">Planner name</span><input id="settings-name" maxlength="60" placeholder="Study Planner" data-i18n-placeholder="Study Planner"></label>
 <fieldset class="planner-icon-settings">

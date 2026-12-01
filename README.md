@@ -8,6 +8,11 @@ The Python edition and local setup instructions are on the `main` branch.
 
 ## Update history
 
+### v4.1
+
+- Follow the system language by default, opening in Korean for Korean browser preferences and in English otherwise.
+- Fix Pinterest previews for share links that go through Pinterest’s short-link redirect.
+
 ### v4.0
 
 - Open your planner and moodboards on another device with Google sign-in. Set a profile name and photo, and add a short bio or status in a speech bubble.
