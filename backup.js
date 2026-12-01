@@ -10,7 +10,11 @@ function decodePlannerBackup(text) {
   if (backup?.format !== plannerBackupFormat || backup.version !== plannerBackupVersion || !backup.planner) {
     throw new Error(tr('Choose a Study Planner backup file.'));
   }
-  const saved = backup.planner;
+  return validatePlannerBackup(backup.planner);
+}
+
+function validatePlannerBackup(saved) {
+  if (!saved || typeof saved !== 'object') throw new Error(tr('Choose a Study Planner backup file.'));
   const isText = (value) => typeof value === 'string';
   const optionalText = (value) => value === undefined || isText(value);
   const optionalDate = (value) => value === undefined || value === '' || Boolean(calendarCsvDate(value));

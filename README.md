@@ -1,10 +1,19 @@
 # Study Planner for GitHub Pages
 
-This edition runs in your browser. Save links and upload images to add thumbnails to moodboard cards. Your planner data stays in the current browser.
+This edition runs in your browser. Save links and upload images to add thumbnails to moodboard cards. Guest records stay in this browser. Google sign-in saves records to your account when Supabase is configured.
+
+Signed-in users can load previews for public Pinterest pins, including pin.it share links, when the Pinterest preview function is configured.
 
 The Python edition and local setup instructions are on the `main` branch.
 
 ## Update history
+
+### v4.0
+
+- Open your planner and moodboards on another device with Google sign-in. Set a profile name and photo, and add a short bio or status in a speech bubble.
+- Load previews and suggested titles for public Pinterest pins in the hosted moodboard, including regional and pin.it links.
+- Pause account requests or automatic previews when the service reaches a usage limit, and show when to try again.
+- Read the Privacy Policy in English or Korean from the planner or the Account window.
 
 ### v3.3
 

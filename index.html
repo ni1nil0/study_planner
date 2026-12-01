@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en" data-link-previews="off">
+<html lang="en" data-link-previews="pinterest">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta id="page-color-scheme" name="color-scheme" content="light dark">
 <title data-i18n="Study Planner">Study Planner</title>
 <meta name="description" content="A monthly calendar, task list, and moodboard for studying.">
-<link rel="stylesheet" href="style.css?v=f36d94ed1a5c">
+<link rel="stylesheet" href="style.css?v=559f2aebbaeb">
 <script>
 window.addEventListener('error', (event) => {
   const status = document.getElementById('startup-status');
@@ -17,17 +17,26 @@ window.addEventListener('error', (event) => {
   }
 }, true);
 </script>
-<script defer src="i18n.js?v=2a5ae6501271"></script>
+<script defer src="i18n.js?v=7e2e97851ed2"></script>
 <script defer src="ical.js?v=e5f6a3f35f2f"></script>
 <script defer src="calendar-csv.js?v=1fbdb7ea759b"></script>
-<script defer src="backup.js?v=74232cd981a6"></script>
+<script defer src="backup.js?v=f67e5c00903f"></script>
 <script defer src="receipt.js?v=085db52f4988"></script>
-<script defer src="releases.js?v=ede3f959f659"></script>
-<script defer src="app.js?v=f67bd4ffbda4"></script>
+<script defer src="releases.js?v=a2b9801d042e"></script>
+<script defer src="cloud-config.js?v=f81f4c544ec2"></script>
+<script defer src="cloud.js?v=eb966abf66ee"></script>
+<script defer src="app.js?v=95cdb825c2d3"></script>
 </head>
 <body>
 <div class="app-window">
-<header class="top"><div class="titlebar"><span class="window-lights" aria-hidden="true"><i></i><i></i><i></i></span><div class="brand"><span id="planner-icon" class="mark" aria-hidden="true">▦</span><span id="planner-name">Study Planner</span></div></div><nav aria-label="Views" data-i18n-aria-label="Views"><button id="planner-tab" aria-pressed="true" data-i18n="Planner">Planner</button><button id="board-tab" aria-pressed="false" data-i18n="Moodboard">Moodboard</button></nav><button id="open-settings" aria-haspopup="dialog" aria-label="Settings" title="Settings" data-i18n-aria-label="Settings" data-i18n-title="Settings"><span aria-hidden="true">⚙︎</span></button></header>
+<header class="top">
+<div class="titlebar"><span class="window-lights" aria-hidden="true"><i></i><i></i><i></i></span><div class="brand"><span id="planner-icon" class="mark" aria-hidden="true">▦</span><span id="planner-name">Study Planner</span></div></div>
+<nav aria-label="Views" data-i18n-aria-label="Views"><button id="planner-tab" aria-pressed="true" data-i18n="Planner">Planner</button><button id="board-tab" aria-pressed="false" data-i18n="Moodboard">Moodboard</button></nav>
+<div class="header-actions">
+<button id="open-account" type="button" aria-haspopup="dialog" aria-controls="account-dialog" aria-label="Account" title="Account" hidden data-i18n-aria-label="Account" data-i18n-title="Account"><span class="account-icon" aria-hidden="true"></span></button>
+<button id="open-settings" type="button" aria-haspopup="dialog" aria-controls="settings-dialog" aria-label="Settings" title="Settings" data-i18n-aria-label="Settings" data-i18n-title="Settings"><span aria-hidden="true">⚙︎</span></button>
+</div>
+</header>
 <main>
 <p id="startup-status" role="status" data-i18n="Opening Study Planner…">Opening Study Planner…</p>
 <noscript><p class="hint" data-i18n="Open Study Planner in a browser with JavaScript enabled.">Open Study Planner in a browser with JavaScript enabled.</p></noscript>
@@ -141,6 +150,7 @@ window.addEventListener('error', (event) => {
 </div>
 </section>
 </main>
+<footer class="site-footer"><a href="privacy.html" data-i18n="Privacy Policy">Privacy Policy</a></footer>
 </div>
 <dialog id="day-dialog"><header class="dialog-head"><h2 id="day-title"></h2><button class="close" aria-label="Close day" data-i18n-aria-label="Close day">×</button></header><form id="day-form" class="inline"><input id="day-input" aria-label="New task for this day" placeholder="Add a task for this day…" maxlength="160" required data-i18n-aria-label="New task for this day" data-i18n-placeholder="Add a task for this day…"><button aria-label="Add task to this day" data-i18n-aria-label="Add task to this day">+</button></form><div id="day-tasks"></div>
 <section class="day-events" aria-labelledby="day-events-title">
@@ -273,6 +283,51 @@ window.addEventListener('error', (event) => {
 <button id="open-credits" type="button" aria-haspopup="dialog" data-i18n="Credits">Credits</button>
 </nav>
 </dialog>
+<dialog id="account-dialog" aria-labelledby="account-heading">
+<header class="dialog-head"><h2 id="account-heading" data-i18n="Account">Account</h2><button class="close" aria-label="Close account" data-i18n-aria-label="Close account">×</button></header>
+<p id="account-email" hidden></p>
+<p id="account-status" class="hint" role="status"></p>
+<section id="account-profile" aria-labelledby="account-profile-heading" hidden>
+<h3 id="account-profile-heading" data-i18n="Profile">Profile</h3>
+<div id="account-profile-summary" hidden>
+<span id="account-profile-initial" class="profile-avatar" aria-hidden="true"></span>
+<img id="account-profile-avatar" class="profile-avatar" alt="" hidden>
+<div class="profile-details">
+<strong id="account-profile-name"></strong>
+<p id="account-profile-bio" class="profile-bubble" dir="auto" hidden></p>
+</div>
+</div>
+<p id="account-profile-status" class="hint" role="status" hidden></p>
+<button id="edit-account-profile" type="button" hidden>Create profile</button>
+<button id="retry-account-profile" type="button" hidden data-i18n="Try again">Try again</button>
+<form id="account-profile-form" hidden>
+<label><span data-i18n="Display name">Display name</span><input id="account-profile-display-name" type="text" autocomplete="nickname" required maxlength="40"></label>
+<label><span data-i18n="Profile photo">Profile photo</span> <span class="optional" data-i18n="(optional)">(optional)</span><input id="account-profile-photo" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label>
+<button id="remove-account-profile-photo" type="button" hidden data-i18n="Remove photo">Remove photo</button>
+<label class="profile-bio-field"><span data-i18n="Bio or status">Bio or status</span> <span class="optional" data-i18n="(optional)">(optional)</span><textarea id="account-profile-bio-input" maxlength="140" rows="2" placeholder="What are you up to?" data-i18n-placeholder="What are you up to?"></textarea></label>
+<p id="account-profile-error" role="alert" hidden></p>
+<div class="actions">
+<button id="cancel-account-profile" type="button" data-i18n="Cancel">Cancel</button>
+<button id="save-account-profile" type="submit" class="primary" data-i18n="Save profile">Save profile</button>
+</div>
+</form>
+</section>
+<div class="account-actions">
+<button id="account-sign-in" type="button" class="primary" hidden data-i18n="Sign in with Google">Sign in with Google</button>
+<button id="account-import" type="button" class="primary" hidden data-i18n="Copy this browser’s planner to my account">Copy this browser’s planner to my account</button>
+<button id="account-retry" type="button" hidden data-i18n="Try again">Try again</button>
+<button id="account-download" type="button" hidden data-i18n="Download backup">Download backup</button>
+<button id="account-use-cloud" type="button" hidden data-i18n="Load account copy">Load account copy</button>
+<button id="account-sign-out" type="button" hidden data-i18n="Sign out">Sign out</button>
+</div>
+<p class="account-privacy"><a href="privacy.html" target="_blank" rel="noopener" data-i18n="Privacy Policy">Privacy Policy</a></p>
+</dialog>
+<dialog id="usage-pause-dialog" aria-labelledby="usage-pause-heading" aria-describedby="usage-pause-message">
+<header class="dialog-head"><h2 id="usage-pause-heading" data-i18n="Taking a short break">Taking a short break</h2><button class="close" type="button" aria-label="Close" data-i18n-aria-label="Close">×</button></header>
+<p id="usage-pause-message"></p>
+<p id="usage-pause-time" class="hint" hidden></p>
+<form method="dialog" class="actions"><button class="primary" data-i18n="Continue">Continue</button></form>
+</dialog>
 <dialog id="credits-dialog">
 <header class="dialog-head"><h2 id="credits-heading" data-i18n="Credits">Credits</h2><button class="close" aria-label="Close credits" data-i18n-aria-label="Close credits">×</button></header>
 <div class="settings-credits">
@@ -298,11 +353,11 @@ window.addEventListener('error', (event) => {
 </dialog>
 <dialog id="backup-dialog">
 <header class="dialog-head"><h2 id="backup-heading" data-i18n="Back up and restore">Back up and restore</h2><button class="close" aria-label="Close backup settings" data-i18n-aria-label="Close backup settings">×</button></header>
-<p class="hint" data-i18n="Your planner saves in this browser. Download a backup to keep a copy or move it to another device.">Your planner saves in this browser. Download a backup to keep a copy or move it to another device.</p>
+<p class="hint" data-i18n="Download a backup to keep a copy or move it to another device.">Download a backup to keep a copy or move it to another device.</p>
 <button id="export-backup" type="button" class="primary" data-i18n="Download backup">Download backup</button>
 <form id="restore-form">
 <label><span data-i18n="Restore a backup">Restore a backup</span><input id="backup-file" type="file" accept=".json,application/json" required></label>
-<p class="hint" data-i18n="Restoring replaces this browser’s planner with the selected backup.">Restoring replaces this browser’s planner with the selected backup.</p>
+<p class="hint" data-i18n="Restoring replaces the open planner with the selected backup.">Restoring replaces the open planner with the selected backup.</p>
 <div class="actions"><button id="restore-backup" type="submit" class="danger-button" data-i18n="Restore backup">Restore backup</button></div>
 </form>
 <p id="backup-result" role="status"></p>
