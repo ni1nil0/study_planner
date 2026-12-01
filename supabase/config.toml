@@ -3,3 +3,6 @@ project_id = "study-planner"
 [functions.pinterest-preview]
 # The gateway verifies the sign-in token before the function reserves preview usage.
 verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true

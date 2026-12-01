@@ -81,6 +81,28 @@ async function connectPlannerCloud(onPause = () => {}) {
       const { error } = await client.auth.signOut({ scope: 'local' });
       if (error) throw error;
     },
+    async deleteAccount(userId) {
+      const { data, error } = await client.auth.getSession();
+      const session = data?.session;
+      if (error || session?.user.id !== userId) return false;
+      const response = await fetch(new URL('/functions/v1/delete-account', projectUrl), {
+        method: 'POST',
+        headers: {
+          apikey: publishableKey,
+          Authorization: 'Bearer ' + session.access_token,
+          'X-Confirm-Account-Deletion': 'true',
+        },
+      });
+      if (!response.ok || (await response.json()).deleted !== true) return false;
+      // Clear this session without signing out a different account opened in another tab.
+      try {
+        const { data: current } = await client.auth.getSession();
+        if (current?.session?.user.id === userId) await client.auth.signOut({ scope: 'local' });
+      } catch {
+        // The server has already confirmed the deletion.
+      }
+      return true;
+    },
     async pinterestPreview(userId, url, signal) {
       if (restrictedUntil > Date.now()) return pausedResponse();
       const { data, error } = await client.auth.getSession();
@@ -151,7 +173,6 @@ function createPlannerCloud({ connect, onChange, onPlanner, readPlanner, emptyPl
   let remote;
   let account;
   let authStatus = 'connecting';
-  let signingOut = false;
 
   function state() {
     const metadata = account?.user.user_metadata;
@@ -163,7 +184,7 @@ function createPlannerCloud({ connect, onChange, onPlanner, readPlanner, emptyPl
       dirty: Boolean(account?.pending),
       empty: account?.ready && !account.revision && !account.pending,
       status: authStatus || account?.status || 'guest',
-      busy: signingOut || Boolean(account?.loading || account?.writing || account?.profileStatus === 'saving'),
+      busy: Boolean(account?.endingSession || account?.loading || account?.writing || account?.profileStatus === 'saving'),
       profile: account?.profile,
       profileStatus: account?.profileStatus,
       suggestedName: metadata?.full_name || metadata?.name,
@@ -171,7 +192,7 @@ function createPlannerCloud({ connect, onChange, onPlanner, readPlanner, emptyPl
   }
 
   async function loadProfile(current) {
-    if (['loading', 'saving'].includes(current.profileStatus)) return;
+    if (current.endingSession || ['loading', 'saving'].includes(current.profileStatus)) return;
     current.profileStatus = 'loading';
     notify();
     try {
@@ -189,7 +210,7 @@ function createPlannerCloud({ connect, onChange, onPlanner, readPlanner, emptyPl
   }
 
   async function load(current) {
-    if (current.loading || current.writing) return;
+    if (current.endingSession || current.loading || current.writing) return;
     current.loading = true;
     current.status = 'loading';
     notify();
@@ -229,7 +250,7 @@ function createPlannerCloud({ connect, onChange, onPlanner, readPlanner, emptyPl
 
   async function flush(current = account) {
     if (!current?.ready || !current.pending || current.writing || current.loading
-        || current.status === 'conflict' || signingOut) return;
+        || current.status === 'conflict' || current.endingSession) return;
     current.writing = true;
     current.status = 'saving';
     notify();
@@ -259,7 +280,7 @@ function createPlannerCloud({ connect, onChange, onPlanner, readPlanner, emptyPl
   return {
     state,
     pinterestPreview(url, signal) {
-      if (!account || signingOut) return Response.json({ error: 'sign_in' }, { status: 401 });
+      if (!account || account.endingSession) return Response.json({ error: 'sign_in' }, { status: 401 });
       return remote.pinterestPreview(account.user.id, url, signal);
     },
     async start() {
@@ -294,22 +315,39 @@ function createPlannerCloud({ connect, onChange, onPlanner, readPlanner, emptyPl
       notify();
     },
     async signOut() {
-      if (!account || signingOut || account.writing || account.loading || account.profileStatus === 'saving') return;
-      signingOut = true;
+      const current = account;
+      if (!current || state().busy) return;
+      current.endingSession = true;
       notify();
       try {
         await remote.signOut();
-        authStatus = '';
-        useSession(null);
+        if (account === current) useSession(null);
       } catch {
-        authStatus = 'logout-error';
+        if (account === current) authStatus = 'logout-error';
       } finally {
-        signingOut = false;
+        current.endingSession = false;
+        notify();
+      }
+    },
+    async deleteAccount(userId) {
+      const current = account;
+      if (!current || current.user.id !== userId || state().busy) return false;
+      current.endingSession = true;
+      notify();
+      try {
+        if (!await remote.deleteAccount(userId)) return false;
+        if (account === current) useSession(null);
+        if (!account) authStatus = 'deleted';
+        return true;
+      } catch {
+        return false;
+      } finally {
+        current.endingSession = false;
         notify();
       }
     },
     save(value) {
-      if (!account?.ready || account.loading || signingOut) return false;
+      if (!account?.ready || account.loading || account.endingSession) return false;
       account.pending = value;
       authStatus = '';
       void flush();
@@ -330,7 +368,7 @@ function createPlannerCloud({ connect, onChange, onPlanner, readPlanner, emptyPl
     },
     async saveProfile(userId, value) {
       const current = account;
-      if (!current || current.user.id !== userId || signingOut
+      if (!current || current.user.id !== userId || current.endingSession
           || !['ready', 'saved', 'save-error'].includes(current.profileStatus)) return false;
       current.profileStatus = 'saving';
       notify();

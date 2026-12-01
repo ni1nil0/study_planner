@@ -2,7 +2,7 @@
 
 Study Planner is a monthly calendar and moodboard built with plain HTML, CSS, and JavaScript. Guests save records in their browser. Google sign-in lets users save their planner and profile to an account and open them on another device.
 
-[Open Study Planner](https://ni1nil0.github.io/icp_01_vibecoding_project/) · [Privacy Policy](https://ni1nil0.github.io/icp_01_vibecoding_project/privacy.html)
+[Open Study Planner](https://ni1nil0.github.io/study_planner/) · [Privacy Policy](https://ni1nil0.github.io/study_planner/privacy.html)
 
 - Schedule tasks by dragging them onto dates, add calendar events, and filter both by tag.
 - Collect links, images, and notes in moodboards. Open a board as a scrapbook and arrange notes on its pages.
@@ -39,7 +39,7 @@ Add `http://127.0.0.1:8000/pages-preview/` to Supabase Authentication → URL Co
 | [dist/index.html](dist/index.html) | Defines the planner, moodboard, scrapbook, account, and settings markup. |
 | [dist/style.css](dist/style.css) | Styles the layout, themes, calendar, dialogs, and scrapbook animations. |
 | [dist/app.js](dist/app.js) | Connects the interface to its state and handles editing, drag and drop, storage, and rendering. |
-| [dist/cloud.js](dist/cloud.js) | Connects to Supabase for Google sign-in, profiles, account saves, and hosted Pinterest requests. |
+| [dist/cloud.js](dist/cloud.js) | Connects to Supabase for Google sign-in, profiles, account saves and deletion, and hosted Pinterest requests. |
 | [dist/cloud-config.js](dist/cloud-config.js) | Holds the public Supabase project URL and publishable key. |
 | [dist/i18n.js](dist/i18n.js) | Contains Korean translations and resolves the system, English, or Korean language setting. |
 | [dist/backup.js](dist/backup.js) | Encodes and validates planner backups. The same validator checks planner records read from Supabase. |
@@ -54,11 +54,13 @@ Add `http://127.0.0.1:8000/pages-preview/` to Supabase Authentication → URL Co
 | File | What it does |
 | --- | --- |
 | [server.py](server.py) | Serves `dist/` locally and builds previews from public page metadata. |
-| [supabase/config.toml](supabase/config.toml) | Configures the Pinterest Edge Function and its JWT verification setting. |
+| [supabase/config.toml](supabase/config.toml) | Enables JWT verification for the Pinterest preview and account deletion Edge Functions. |
 | [supabase/planners.sql](supabase/planners.sql) | Creates planner and profile tables with per-account access rules. |
 | [supabase/pinterest-previews.sql](supabase/pinterest-previews.sql) | Creates the preview cache, request counters, and database functions used by the Edge Function. |
 | [supabase/functions/pinterest-preview/index.ts](supabase/functions/pinterest-preview/index.ts) | Connects the hosted function to Supabase authentication, secrets, and database calls. |
 | [supabase/functions/pinterest-preview/preview.mjs](supabase/functions/pinterest-preview/preview.mjs) | Parses Pin URLs, follows allowed share redirects, and extracts preview data from Pinterest. |
+| [supabase/functions/delete-account/index.ts](supabase/functions/delete-account/index.ts) | Verifies the signed-in user with Supabase and deletes that account using the server-side admin client. |
+| [supabase/functions/delete-account/handler.mjs](supabase/functions/delete-account/handler.mjs) | Checks the browser origin, confirmation header, and authorization before calling the deletion operation. |
 | [scripts/prepare-pages.mjs](scripts/prepare-pages.mjs) | Produces the public Pages build or the local `--preview` build. |
 | [scripts/update-readme.mjs](scripts/update-readme.mjs) | Refreshes the README’s update history from `dist/releases.js`. |
 | [AGENTS.md](AGENTS.md) | Describes release notes, version numbers, and the Pages publishing workflow. |
@@ -68,12 +70,24 @@ Add `http://127.0.0.1:8000/pages-preview/` to Supabase Authentication → URL Co
 
 1. Run [`supabase/planners.sql`](supabase/planners.sql) in the project's Supabase SQL Editor. Signed-in users can access their own planner and profile. Run the updated file again if an earlier version of the schema is already installed.
 2. In Google Auth Platform, create a **Web application** OAuth client. Add the site's origin (`https://ni1nil0.github.io` for this project's Pages build) and use the Supabase Google provider's callback URL as the authorized redirect URI.
-3. Enable Google in Supabase Authentication and enter the Google Client ID and Client Secret there. Add `https://ni1nil0.github.io/icp_01_vibecoding_project/` as the Site URL and an allowed redirect URL in Supabase. To test the Python edition, add `http://127.0.0.1:8000/` as an allowed redirect URL.
+3. Enable Google in Supabase Authentication and enter the Google Client ID and Client Secret there. Add `https://ni1nil0.github.io/study_planner/` as the Site URL and an allowed redirect URL in Supabase. To test the Python edition, add `http://127.0.0.1:8000/` as an allowed redirect URL.
 4. Set the Supabase Project URL and publishable key in [`dist/cloud-config.js`](dist/cloud-config.js). Keep the Google Client Secret in the Supabase dashboard.
 
 Open the person icon next to Settings to sign in. Select **Create profile** to set a display name, an optional photo, and a bio or status of up to 140 characters. An empty account can copy in the browser's existing planner. Sign out to return to the browser's planner. If two devices save different changes, download a backup of the current edits before loading the newer server copy.
 
-For a public Google OAuth configuration, use the [Study Planner Privacy Policy](https://ni1nil0.github.io/icp_01_vibecoding_project/privacy.html) as the privacy policy URL in Google Auth Platform.
+For a public Google OAuth configuration, use the [Study Planner Privacy Policy](https://ni1nil0.github.io/study_planner/privacy.html) as the privacy policy URL in Google Auth Platform.
+
+### Account deletion
+
+Deploy the `delete-account` Edge Function to the same project before publishing the Pages build.
+
+```sh
+npx supabase functions deploy delete-account --remote=<project-ref> --use-api
+```
+
+The existing foreign keys in `planners.sql` and `pinterest-previews.sql` remove the deleted account’s planner, profile, and per-account preview usage. Projects with those schemas already installed need no new SQL for deletion. Keep the privileged Supabase key in the function environment.
+
+Open **Account → Delete account** while signed in to permanently remove the Study Planner account. Guest records and downloaded backups remain available. The default browser origin is `https://ni1nil0.github.io`. Set `ACCOUNT_DELETION_ORIGIN` if the site moves. For an end-to-end test with a dedicated test account, set the `ACCOUNT_DELETION_ALLOW_LOCAL` function secret to `true` to allow the `127.0.0.1:8000` preview.
 
 ## Hosted Pinterest previews
 
@@ -89,6 +103,10 @@ The planner displays a short-break dialog for preview limits and readable Supaba
 
 <!-- BEGIN UPDATE HISTORY -->
 ## Update history
+
+### v4.2
+
+- Delete your Study Planner account and its saved records from the Account window. The Privacy Policy explains what gets deleted.
 
 ### v4.1
 

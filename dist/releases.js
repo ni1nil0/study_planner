@@ -198,6 +198,10 @@ const releaseHistory = [
     releaseNote('Fix Pinterest previews for share links that go through Pinterest’s short-link redirect.',
       'Pinterest 공유 링크가 중간 주소를 거치는 경우에도 핀 미리보기를 불러오도록 수정했어요.'),
   ],
+  ['v4.2',
+    releaseNote('Delete your Study Planner account and its saved records from the Account window. The Privacy Policy explains what gets deleted.',
+      '계정 창에서 스터디 플래너 계정과 계정에 저장한 기록을 삭제할 수 있어요. 개인정보처리방침에서 삭제되는 항목을 확인할 수 있어요.'),
+  ],
 ];
 
 if (typeof module === 'object') module.exports = { releaseHistory, unreleasedChanges, koreanReleaseNotes };

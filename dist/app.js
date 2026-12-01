@@ -2523,7 +2523,8 @@ if (dialogViewport) {
 document.querySelectorAll('dialog').forEach((dialog) => {
   dialog.setAttribute('aria-labelledby', dialog.querySelector('h2').id || 'edit-heading');
   const isScrap = dialog.id === 'scrap-dialog';
-  dialog.querySelector('.close').onclick = () => {
+  const close = dialog.querySelector('.close');
+  close.onclick = () => {
     if (!isScrap || mayCloseScrap()) dialog.close();
   };
   if (isScrap) {
@@ -2533,7 +2534,7 @@ document.querySelectorAll('dialog').forEach((dialog) => {
     return;
   }
   dialog.addEventListener('click', (event) => {
-    if (event.target === dialog) {
+    if (event.target === dialog && !close.disabled) {
       const bounds = dialog.getBoundingClientRect();
       if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
     }
@@ -2740,6 +2741,7 @@ const accountMessages = {
   redirecting: 'Opening Google sign-in…',
   'login-error': 'Google sign-in didn’t finish. Please try again.',
   'logout-error': 'Couldn’t sign out. Please try again.',
+  deleted: 'Your Study Planner account was deleted.',
   loading: 'Loading your account planner…',
   'load-error': 'Couldn’t load your account planner. Please try again.',
   'setup-required': 'Account storage setup is incomplete. Try again after setup.',
@@ -2929,7 +2931,7 @@ function renderPlannerAccount(state) {
     message = knownFailure ? accountMessages[knownFailure] : 'Couldn’t load your account data. Please try again.';
   }
   byId('account-status').textContent = tr(message);
-  byId('account-sign-in').hidden = signedIn || !['guest', 'login-error'].includes(status);
+  byId('account-sign-in').hidden = signedIn || !['guest', 'login-error', 'deleted'].includes(status);
   byId('account-import').hidden = !canImport;
   byId('account-import').disabled = busy;
   byId('account-retry').hidden = !accountNeedsReload(status) && !['connect-error', 'save-error'].includes(status);
@@ -2937,7 +2939,45 @@ function renderPlannerAccount(state) {
   byId('account-use-cloud').hidden = !(ready && status === 'conflict');
   byId('account-sign-out').hidden = !signedIn;
   renderPlannerProfile(state, bothFailed);
-  byId('account-sign-out').disabled = busy || Boolean(profileDraft?.saving);
+  const accountActionBusy = busy || Boolean(profileDraft?.saving);
+  byId('account-sign-out').disabled = accountActionBusy;
+  byId('open-account-delete').hidden = !signedIn;
+  byId('open-account-delete').disabled = accountActionBusy;
+}
+
+function configureAccountDeletion() {
+  const dialog = byId('account-delete-dialog');
+  const close = dialog.querySelector('.close');
+  const cancel = byId('cancel-account-delete');
+  const confirm = byId('confirm-account-delete');
+  const status = byId('account-delete-status');
+  let userId;
+  byId('open-account-delete').onclick = () => {
+    const state = plannerCloud.state();
+    if (!state.userId || state.busy) return;
+    userId = state.userId;
+    byId('account-delete-email').textContent = state.email;
+    status.textContent = '';
+    dialog.showModal();
+  };
+  cancel.onclick = () => dialog.close();
+  dialog.addEventListener('cancel', (event) => {
+    if (confirm.disabled) event.preventDefault();
+  });
+  confirm.onclick = async () => {
+    if (confirm.disabled) return;
+    close.disabled = cancel.disabled = confirm.disabled = true;
+    status.textContent = tr('Deleting your account…');
+    const deleted = await plannerCloud.deleteAccount(userId);
+    close.disabled = cancel.disabled = confirm.disabled = false;
+    if (deleted) {
+      if (dialog.open) dialog.close();
+      byId('account-sign-in').focus();
+    } else if (dialog.open) {
+      status.textContent = tr('Couldn’t confirm account deletion. Please try again.');
+      confirm.focus();
+    }
+  };
 }
 
 function configurePlannerAccount() {
@@ -2989,6 +3029,7 @@ function configurePlannerAccount() {
   byId('open-account').hidden = false;
   byId('open-account').onclick = showAccount;
   configurePlannerProfile();
+  configureAccountDeletion();
   byId('account-sign-in').onclick = async () => {
     try {
       sessionStorage.setItem(plannerOAuthMarker, '1');
