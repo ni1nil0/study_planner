@@ -1,13 +1,13 @@
 function readIcalDate(field) {
   const match = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/.exec(field.value);
-  if (!match) throw new Error('Invalid calendar date.');
+  if (!match) throw new Error(tr('Invalid calendar date.'));
 
   const [, year, month, day, hour, minute, second, utc] = match;
   const date = [year, month, day].join('-');
   const time = hour ? hour + ':' + minute + ':' + second : '00:00:00';
   const wallTime = Date.parse(date + 'T' + time + 'Z');
   if (!Number.isFinite(wallTime) || new Date(wallTime).toISOString().slice(0, 19) !== date + 'T' + time) {
-    throw new Error('Invalid calendar date.');
+    throw new Error(tr('Invalid calendar date.'));
   }
   if (!hour) return { date, time: '' };
 
@@ -25,7 +25,7 @@ function readIcalDate(field) {
       const formatted = Date.parse(fields.year + '-' + fields.month + '-' + fields.day + 'T' +
         fields.hour + ':' + fields.minute + ':' + fields.second + 'Z');
       if (formatted === wallTime) break;
-      if (attempt === 3) throw new Error('Unsupported calendar time.');
+      if (attempt === 3) throw new Error(tr('Unsupported calendar time.'));
       instant += wallTime - formatted;
     }
   }
@@ -51,8 +51,9 @@ function readIcalEvent(fields) {
     const exclusiveEnd = Date.parse(endDate + 'T00:00:00Z');
     endDate = new Date(exclusiveEnd - 86400000).toISOString().slice(0, 10);
   }
-  const title = fields.SUMMARY?.value.replace(/\\([\\,;nN])/g, (_, char) => /n/i.test(char) ? ' ' : char).trim().slice(0, 160) || 'Untitled event';
-  const importKey = fields.UID?.value.trim() || JSON.stringify([title, start.date, start.time, endDate, end.time]);
+  const summary = fields.SUMMARY?.value.replace(/\\([\\,;nN])/g, (_, char) => /n/i.test(char) ? ' ' : char).trim().slice(0, 160);
+  const title = summary || tr('Untitled event');
+  const importKey = fields.UID?.value.trim() || JSON.stringify([summary || 'Untitled event', start.date, start.time, endDate, end.time]);
   return { title, date: start.date, endDate, start: start.time, end: fields.DTEND ? end.time : '', importKey };
 }
 
@@ -60,7 +61,7 @@ function parseIcal(text) {
   const lines = text.replace(/^\uFEFF/, '').replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
   if (lines[0]?.trim().toUpperCase() !== 'BEGIN:VCALENDAR' ||
       lines.findLast((line) => line.trim())?.trim().toUpperCase() !== 'END:VCALENDAR') {
-    throw new Error('Choose a valid .ics calendar file.');
+    throw new Error(tr('Choose a valid .ics calendar file.'));
   }
 
   const events = [];

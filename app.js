@@ -2,7 +2,7 @@ const byId = (id) => document.getElementById(id);
 const storageKey = 'study-planner-v1';
 const linkPreviewsEnabled = document.documentElement.dataset.linkPreviews !== 'off' && window.location?.protocol !== 'file:';
 const defaultBoard = { id: 'general', name: 'General' };
-const defaultSettings = { name: 'Study Planner', theme: 'graphite', appearance: 'dark', iconType: 'default', iconValue: '' };
+const defaultSettings = { name: 'Study Planner', language: 'en', theme: 'graphite', appearance: 'dark', iconType: 'default', iconValue: '' };
 let data = { settings: defaultSettings, boards: [defaultBoard], tasks: [], taskTags: [], tagColors: {}, scraps: [], events: [], filters: { tasks: true, events: true, hiddenTags: [], untagged: true } };
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -88,7 +88,7 @@ function scrapbookImageLink(image, pageUrl) {
   link.href = pageUrl;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
-  link.setAttribute('aria-label', 'Open original link in a new window');
+  link.setAttribute('aria-label', tr('Open original link in a new window'));
   link.append(image);
   link.addEventListener('click', (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -127,16 +127,16 @@ function showDraftHint(message) {
 function previewSetupHint(url) {
   if (!parseWebUrl(url)) return '';
   if (window.location?.protocol === 'file:') {
-    return 'Open the planner through its local server for automatic previews. You can still save the link or add an image.';
+    return tr('Open the planner through its local server for automatic previews. You can still save the link or add an image.');
   }
-  return linkPreviewsEnabled ? '' : 'Automatic previews are off in this browser-only edition. You can still save the link or add an image.';
+  return linkPreviewsEnabled ? '' : tr('Automatic previews are off in this browser-only edition. You can still save the link or add an image.');
 }
 
 function showDraftPreview(preview) {
-  const status = element('p', 'hint', preview.image ? 'Preview available.' : 'Text preview available. No thumbnail provided.');
+  const status = element('p', 'hint', preview.image ? tr('Preview available.') : tr('Text preview available. No thumbnail provided.'));
   const card = previewCard(preview, isPinterestLink(byId('scrap-link').value.trim()));
   card.querySelector('img')?.addEventListener('error', () => {
-    status.textContent = 'The thumbnail could not load. You can add an image manually.';
+    status.textContent = tr('The thumbnail could not load. You can add an image manually.');
   });
   showDraft(status, card);
 }
@@ -148,7 +148,7 @@ function cancelPreview() {
 
 async function loadPreview(url) {
   if (previewCache.has(url)) return previewCache.get(url);
-  if (location.protocol === 'file:') throw new Error('Open the planner through the local server to load previews.');
+  if (location.protocol === 'file:') throw new Error(tr('Open the planner through the local server to load previews.'));
   const controller = new AbortController();
   previewRequest = controller;
   const timeout = setTimeout(() => controller.abort(), 7000);
@@ -156,13 +156,13 @@ async function loadPreview(url) {
     const response = await fetch('/api/preview?' + new URLSearchParams({ url }), { signal: controller.signal });
     const preview = await response.json().catch(() => null);
     if (!response.ok || !preview) {
-      throw new Error(preview?.error || 'Could not check the preview. You can still save this link.');
+      throw new Error(tr(preview?.error || 'Could not check the preview. You can still save this link.'));
     }
-    if (!preview.title && !preview.description && !preview.image) throw new Error('No preview found. You can still save this link.');
+    if (!preview.title && !preview.description && !preview.image) throw new Error(tr('No preview found. You can still save this link.'));
     previewCache.set(url, preview);
     return preview;
   } catch (error) {
-    if (error instanceof TypeError) throw new Error('Could not reach the preview server. You can still save this link.');
+    if (error instanceof TypeError) throw new Error(tr('Could not reach the preview server. You can still save this link.'));
     throw error;
   } finally {
     clearTimeout(timeout);
@@ -181,7 +181,7 @@ byId('scrap-link').addEventListener('input', () => {
     showDraftHint(hint);
     return;
   }
-  showDraftHint('Loading preview…');
+  showDraftHint(tr('Loading preview…'));
   previewTimer = setTimeout(async () => {
     const isCurrent = () => byId('scrap-dialog').open && byId('scrap-link').value.trim() === url;
     try {
@@ -195,7 +195,7 @@ byId('scrap-link').addEventListener('input', () => {
         showDraftPreview(preview);
       }
     } catch (error) {
-      if (isCurrent()) showDraftHint(error.name === 'AbortError' ? 'The preview request timed out. You can still save this link.' : error.message);
+      if (isCurrent()) showDraftHint(error.name === 'AbortError' ? tr('The preview request timed out. You can still save this link.') : error.message);
     }
   }, 350);
 });
@@ -203,7 +203,9 @@ byId('scrap-dialog').addEventListener('close', cancelPreview);
 
 const number = (value) => String(value).padStart(2, '0');
 const keyFor = (date) => [date.getFullYear(), number(date.getMonth() + 1), number(date.getDate())].join('-');
-const dateLabel = (key, options) => new Date(key + 'T12:00:00').toLocaleDateString(undefined, options);
+const plannerDisplayName = () => data.settings.name === defaultSettings.name ? tr(defaultSettings.name) : data.settings.name;
+const boardDisplayName = (board) => board.id === defaultBoard.id && board.name === defaultBoard.name ? tr(board.name) : board.name;
+const dateLabel = (key, options) => new Date(key + 'T12:00:00').toLocaleDateString(plannerLocale(), options);
 const shortDate = (key) => dateLabel(key, { month: 'short', day: 'numeric' });
 
 function element(tag, className, content) {
@@ -223,7 +225,7 @@ function save(next, message = '') {
   try {
     localStorage.setItem(storageKey, JSON.stringify(next));
   } catch {
-    announce('Could not save to this browser. Try a smaller image or free up browser storage.');
+    announce(tr('Could not save to this browser. Try a smaller image or free up browser storage.'));
     return false;
   }
   data = next;
@@ -253,20 +255,24 @@ function eventsFor(date) {
 
 function displayTime(time) {
   const [hours, minutes] = time.split(':').map(Number);
-  return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const date = new Date(2000, 0, 1, hours, minutes);
+  if (Number.isNaN(date.getTime())) return '';
+  const format = new Intl.DateTimeFormat(plannerLocale(), { hour: 'numeric', minute: '2-digit' });
+  if (plannerLanguage !== 'ko') return format.format(date);
+  return format.formatToParts(date).map(({ type, value }) => type === 'dayPeriod' ? tr(hours < 12 ? 'AM' : 'PM') : value).join('');
 }
 
 function eventTime(event, date) {
-  if (!event.start) return 'All day';
-  if (date !== event.date) return date === event.endDate && event.end ? 'Until ' + displayTime(event.end) : 'Continues';
+  if (!event.start) return tr('All day');
+  if (date !== event.date) return date === event.endDate && event.end ? tr('Until {time}', { time: displayTime(event.end) }) : tr('Continues');
   const start = displayTime(event.start);
-  if (event.endDate && event.endDate !== event.date) return 'From ' + start;
+  if (event.endDate && event.endDate !== event.date) return tr('From {time}', { time: start });
   return event.end ? start + ' – ' + displayTime(event.end) : start;
 }
 
 function openEvent(date, event) {
   activeEvent = event?.id || '';
-  byId('event-heading').textContent = event ? 'Edit event' : 'Add event';
+  byId('event-heading').textContent = event ? tr('Edit event') : tr('Add event');
   byId('event-title').value = event?.title || '';
   byId('event-date').value = event?.date || date;
   byId('event-end-date').value = event?.endDate && event.endDate !== event.date ? event.endDate : '';
@@ -304,7 +310,7 @@ function appendWeekBars(fragment, week, row) {
     if (event.date < firstDate) bar.classList.add('from-previous');
     if (lastCalendarDay(event) > lastDate) bar.classList.add('into-next');
     applyTagColor(bar, data.tagColors[event.tags?.[0]]);
-    bar.title = event.title + ' · ' + event.date + ' – ' + lastCalendarDay(event);
+    bar.title = event.title + ' · ' + shortDate(event.date) + ' – ' + shortDate(lastCalendarDay(event));
     bar.setAttribute('aria-label', bar.title);
     bar.onclick = () => openEvent(event.date, event);
     fragment.append(bar);
@@ -342,7 +348,7 @@ function renderCalendar() {
   const start = new Date(year, index, 1).getDay();
   const length = new Date(year, index + 1, 0).getDate();
   const today = keyFor(new Date());
-  byId('month-title').textContent = month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  byId('month-title').textContent = month.toLocaleDateString(plannerLocale(), { month: 'long', year: 'numeric' });
   const cells = document.createDocumentFragment();
   const weeks = [];
   for (let i = 0; i < Math.ceil((start + length) / 7) * 7; i++) {
@@ -376,7 +382,7 @@ function renderCalendar() {
       }
     }
     week.cells[column] = { cell, tasks, events: singleDayEvents };
-    cell.setAttribute('aria-label', dateLabel(date, { dateStyle: 'full' }) + ', ' + tasks.length + ' tasks, ' + events.length + ' events');
+    cell.setAttribute('aria-label', tr('{date}, {tasks} tasks, {events} events', { date: dateLabel(date, { dateStyle: 'full' }), tasks: tasks.length, events: events.length }));
     if (date === today) cell.setAttribute('aria-current', 'date');
     cell.append(element('span', 'number', day));
     cell.addEventListener('click', () => {
@@ -398,7 +404,7 @@ function renderCalendar() {
     cell.addEventListener('drop', (event) => {
       event.preventDefault();
       cell.classList.remove('drop');
-      if (draggedTask) changeTask(draggedTask, { date }, 'Scheduled for ' + shortDate(date));
+      if (draggedTask) changeTask(draggedTask, { date }, tr('Scheduled for {date}.', { date: shortDate(date) }));
       draggedTask = '';
       byId('days').classList.remove('dragging-task');
     });
@@ -500,7 +506,7 @@ function createTagEditor(listId, inputId, optionsId, addId, toggleId) {
       const remove = element('button', 'task-tag remove-tag', tag + ' ×');
       applyTagColor(remove, data.tagColors[tag]);
       remove.type = 'button';
-      remove.setAttribute('aria-label', 'Remove tag ' + tag);
+      remove.setAttribute('aria-label', tr('Remove tag {name}', { name: tag }));
       remove.onclick = () => {
         tags = tags.filter((item) => item !== tag);
         input.focus();
@@ -587,15 +593,15 @@ function taskRow(task, showDate, draggable = showDate) {
   const checkbox = element('input');
   checkbox.type = 'checkbox';
   checkbox.checked = task.done;
-  checkbox.setAttribute('aria-label', 'Mark ' + task.title + (task.done ? ' incomplete' : ' complete'));
+  checkbox.setAttribute('aria-label', tr(task.done ? 'Mark {name} incomplete' : 'Mark {name} complete', { name: task.title }));
   checkbox.addEventListener('change', () => {
     if (!changeTask(task.id, { done: checkbox.checked })) checkbox.checked = task.done;
   });
   const title = element('button', task.done ? 'task-name done' : 'task-name', task.title);
   if (showDate && task.date) title.append(element('span', 'task-date', shortDate(task.date)));
   title.addEventListener('click', () => openTask(task));
-  const shortcut = element('button', 'tag-shortcut', '+ Tag');
-  shortcut.setAttribute('aria-label', 'Add a tag to ' + task.title);
+  const shortcut = element('button', 'tag-shortcut', tr('+ Tag'));
+  shortcut.setAttribute('aria-label', tr('Add a tag to {name}', { name: task.title }));
   shortcut.onclick = () => openTask(task, true);
   row.append(checkbox, title, shortcut);
   if (task.tags?.length) {
@@ -655,12 +661,12 @@ function renderTagFilter() {
     dot.setAttribute('aria-hidden', 'true');
     if (tag) applyTagColor(dot, data.tagColors[tag]);
     label.append(dot);
-    label.append(element('span', '', tag || 'Untagged'));
+    label.append(element('span', '', tag || tr('Untagged')));
     return label;
   });
   options.replaceChildren(...rows);
   const hidden = data.taskTags.filter((tag) => data.filters.hiddenTags.includes(tag)).length + Number(!data.filters.untagged);
-  byId('tag-filter-status').textContent = hidden ? hidden + ' hidden' : '';
+  byId('tag-filter-status').textContent = hidden ? tr('{count} hidden', { count: hidden }) : '';
 }
 
 byId('reset-tag-filter').onclick = () => {
@@ -687,22 +693,22 @@ function renderTasks() {
   byId('task-count').textContent = active.length;
   renderCompletedTasks(visible.filter((task) => task.done));
   if (!active.length) {
-    const message = data.tasks.some((task) => !task.done) ? 'No matching open tasks.' : 'No open tasks.';
+    const message = data.tasks.some((task) => !task.done) ? tr('No matching open tasks.') : tr('No open tasks.');
     tasks.append(element('p', 'empty', message));
     return;
   }
   const unscheduled = active.filter((task) => !task.date);
   const scheduled = active.filter((task) => task.date).sort((a, b) => a.date.localeCompare(b.date));
   for (const [label, group] of [
-    ['Unscheduled', unscheduled],
-    ['Scheduled', scheduled],
+    [tr('Unscheduled'), unscheduled],
+    [tr('Scheduled'), scheduled],
   ]) {
     if (group.length) tasks.append(element('h3', 'group', label), ...group.map((task) => taskRow(task, true)));
   }
 }
 
 function scrapLabel(scrap) {
-  return scrap.title || scrap.preview?.title || scrap.note?.slice(0, 60) || scrap.link || 'Image scrap';
+  return scrap.title || scrap.preview?.title || scrap.note?.slice(0, 60) || scrap.link || tr('Image scrap');
 }
 
 function lastScrapSave(scrap) {
@@ -724,7 +730,7 @@ function renderDayScraps() {
     };
     return row;
   });
-  byId('day-scraps').replaceChildren(...(rows.length ? rows : [element('p', 'empty', 'No scraps were last saved on this date.')]));
+  byId('day-scraps').replaceChildren(...(rows.length ? rows : [element('p', 'empty', tr('No scraps were last saved on this date.'))]));
 }
 
 function eventRow(event, date, showDate = false) {
@@ -745,14 +751,14 @@ function eventRow(event, date, showDate = false) {
 function renderDay() {
   renderDayScraps();
   const events = eventsFor(activeDay).filter(matchesTagFilter).map((event) => eventRow(event, activeDay));
-  byId('day-events').replaceChildren(...(events.length ? events : [element('p', 'empty', 'No events scheduled.')]));
+  byId('day-events').replaceChildren(...(events.length ? events : [element('p', 'empty', tr('No events scheduled.'))]));
   const tasks = data.tasks.filter((task) => task.date === activeDay && matchesTagFilter(task));
-  byId('day-tasks').replaceChildren(...(tasks.length ? tasks.map((task) => taskRow(task, false)) : [element('p', 'empty', 'No tasks scheduled.')]));
+  byId('day-tasks').replaceChildren(...(tasks.length ? tasks.map((task) => taskRow(task, false)) : [element('p', 'empty', tr('No tasks scheduled.'))]));
 }
 
 function openBoardEditor(board) {
   editingBoard = board?.id || '';
-  byId('board-heading').textContent = board ? 'Rename board' : 'New board';
+  byId('board-heading').textContent = board ? tr('Rename board') : tr('New board');
   byId('board-name').value = board?.name || '';
   byId('board-error').textContent = '';
   byId('board-dialog').showModal();
@@ -766,7 +772,7 @@ function openScrap(scrap) {
   updateScrapImageControls(scrap);
   const select = byId('scrap-board');
   select.replaceChildren(...data.boards.map((board) => {
-    const option = element('option', '', board.name);
+    const option = element('option', '', boardDisplayName(board));
     option.value = board.id;
     return option;
   }));
@@ -779,7 +785,7 @@ function openScrap(scrap) {
   draftPreview = scrap?.preview;
   if (draftPreview) showDraftPreview(draftPreview);
   else showDraftHint(previewSetupHint(scrap?.link));
-  byId('scrap-heading').textContent = scrap ? 'Edit scrap' : 'Add scrap';
+  byId('scrap-heading').textContent = scrap ? tr('Edit scrap') : tr('Add scrap');
   byId('scrap-error').textContent = '';
   byId('delete-scrap').hidden = !scrap;
   scrapBaseline = scrapFields();
@@ -789,8 +795,8 @@ function openScrap(scrap) {
 function updateScrapImageControls(scrap) {
   byId('remove-scrap-image').hidden = !byId('scrap-image').files.length && (!scrap?.image || scrapImageRemoved);
   byId('scrap-image-hint').textContent = scrapImageRemoved && !byId('scrap-image').files.length
-    ? 'Image will be removed when you save.'
-    : 'Up to 20 MB. Large images are resized for storage.';
+    ? tr('Image will be removed when you save.')
+    : tr('Up to 20 MB. Large images are resized for storage.');
 }
 
 const boardMenu = byId('board-actions');
@@ -845,7 +851,7 @@ function moveBoard(from, to) {
   const boards = [...data.boards];
   const [board] = boards.splice(from, 1);
   boards.splice(to, 0, board);
-  return save({ ...data, boards }, board.name + ' moved to position ' + (to + 1) + '.');
+  return save({ ...data, boards }, tr('{name} moved to position {position}.', { name: boardDisplayName(board), position: to + 1 }));
 }
 
 function enableBoardDrag(button, board, index, boardList) {
@@ -903,7 +909,7 @@ function renderScraps() {
   boardList.after(boardMenu);
   boardList.replaceChildren(...data.boards.map((board, index) => {
     const item = element('div', 'board-picker');
-    const button = element('button', 'board-button', board.name);
+    const button = element('button', 'board-button', boardDisplayName(board));
     const selected = board.id === activeBoard && !showingBoardOverview;
     button.setAttribute('aria-pressed', String(selected));
     if (applyTagColor(button, board.color)) {
@@ -952,7 +958,7 @@ function renderScraps() {
     if (scrap.image) {
       const img = element('img');
       img.src = scrap.image;
-      img.alt = scrap.title || 'Moodboard scrap';
+      img.alt = scrap.title || tr('Moodboard scrap');
       card.append(scrapbookImageLink(img, scrap.link));
     }
     const pin = isPinterestLink(scrap.link);
@@ -971,14 +977,14 @@ function renderScraps() {
     if (scrap.note) card.append(element('p', '', scrap.note));
     if (scrap.preview && (!pin || !scrap.preview.image)) card.append(previewCard(scrap.preview, pin, scrap.link));
     const lastSaved = lastScrapSave(scrap);
-    if (lastSaved) card.append(element('p', 'task-date', 'Last saved ' + dateLabel(lastSaved, { dateStyle: 'medium' })));
-    if (!scrap.title && !scrap.note && !scrap.link && !scrap.image) card.append(element('p', 'empty', 'Empty scrap'));
-    const edit = element('button', '', 'Edit');
+    if (lastSaved) card.append(element('p', 'task-date', tr('Last saved {date}', { date: dateLabel(lastSaved, { dateStyle: 'medium' }) })));
+    if (!scrap.title && !scrap.note && !scrap.link && !scrap.image) card.append(element('p', 'empty', tr('Empty scrap')));
+    const edit = element('button', '', tr('Edit'));
     edit.addEventListener('click', () => openScrap(scrap));
     card.append(edit);
     return card;
   });
-  const empty = activeBoard ? 'Add your first scrap to this board.' : 'Create a board to start collecting scraps.';
+  const empty = activeBoard ? tr('Add your first scrap to this board.') : tr('Create a board to start collecting scraps.');
   byId('scraps').replaceChildren(...(cards.length ? cards : [element('p', 'empty', empty)]));
 }
 
@@ -1005,8 +1011,8 @@ function renderBoardOverview() {
       stack.append(tile);
     }
     applyTagColor(card, board.color);
-    card.append(stack, element('strong', '', board.name),
-      element('small', '', scraps.length + (scraps.length === 1 ? ' scrap' : ' scraps')));
+    card.append(stack, element('strong', '', boardDisplayName(board)),
+      element('small', '', tr(scraps.length === 1 ? '{count} scrap' : '{count} scraps', { count: scraps.length })));
     card.onclick = () => {
       activeBoard = board.id;
       showingBoardOverview = false;
@@ -1015,7 +1021,7 @@ function renderBoardOverview() {
     };
     return card;
   });
-  byId('board-overview').replaceChildren(...(cards.length ? cards : [element('p', 'empty', 'Create a board to start collecting scraps.')]));
+  byId('board-overview').replaceChildren(...(cards.length ? cards : [element('p', 'empty', tr('Create a board to start collecting scraps.'))]));
 }
 
 byId('show-all-boards').onclick = () => {
@@ -1094,7 +1100,7 @@ function postitsWithEditedText(postits, text) {
   return [{ ...postits[0], text }];
 }
 
-function saveGalleryPostits(scrap, postits, focusId, message = 'Note saved.') {
+function saveGalleryPostits(scrap, postits, focusId, message = tr('Note saved.')) {
   const updated = { ...scrap, postits, note: combinedPostitText(postits), updatedOn: keyFor(new Date()) };
   const scraps = data.scraps.map((item) => item.id === scrap.id ? updated : item);
   if (!save({ ...data, scraps }, message)) return false;
@@ -1122,8 +1128,8 @@ function removeGalleryPostit(scrap, id) {
   const remaining = [...postits];
   const [postit] = remaining.splice(index, 1);
   const addedTitle = !remaining.length && !hasScrapContentBesidesNotes(scrap);
-  const keptScrap = addedTitle ? { ...scrap, title: 'Untitled scrap', titleFromPreview: false } : scrap;
-  if (!saveGalleryPostits(keptScrap, remaining, remaining[0]?.id, 'Post-it removed.')) return false;
+  const keptScrap = addedTitle ? { ...scrap, title: tr('Untitled scrap'), titleFromPreview: false } : scrap;
+  if (!saveGalleryPostits(keptScrap, remaining, remaining[0]?.id, tr('Post-it removed.'))) return false;
   postitRemoval = { postit, index, addedTitle, title: scrap.title, titleFromPreview: scrap.titleFromPreview };
   undoPostitButton.hidden = false;
   return true;
@@ -1136,11 +1142,11 @@ undoPostitButton.onclick = () => {
   const restored = [...scrapPostits(scrap)];
   restored.splice(index, 0, postit);
   if (combinedPostitText(restored).length > maxScrapNoteLength) {
-    announce('Shorten the other notes before restoring this Post-it.');
+    announce(tr('Shorten the other notes before restoring this Post-it.'));
     return;
   }
   const restoredScrap = addedTitle ? { ...scrap, title, titleFromPreview } : scrap;
-  if (saveGalleryPostits(restoredScrap, restored, postit.id, 'Post-it restored.')) clearPostitRemoval();
+  if (saveGalleryPostits(restoredScrap, restored, postit.id, tr('Post-it restored.'))) clearPostitRemoval();
 };
 
 function galleryPostit(scrap, note, draft = false) {
@@ -1152,7 +1158,7 @@ function galleryPostit(scrap, note, draft = false) {
 
   const button = element('button', 'scrap-postit-button');
   button.type = 'button';
-  button.append(element('span', 'scrap-postit-text', note.text), element('small', '', 'Edit note'));
+  button.append(element('span', 'scrap-postit-text', note.text), element('small', '', tr('Edit note')));
   button.addEventListener('pointerdown', (event) => startPostitDrag(event, button, note));
 
   const form = element('form', 'scrap-postit-editor');
@@ -1161,16 +1167,16 @@ function galleryPostit(scrap, note, draft = false) {
   input.rows = 4;
   input.maxLength = maxScrapNoteLength;
   input.defaultValue = note.text;
-  input.placeholder = 'Write a note…';
-  input.setAttribute('aria-label', 'Scrap note');
+  input.placeholder = tr('Write a note…');
+  input.setAttribute('aria-label', tr('Scrap note'));
   const error = element('p', 'scrap-postit-error');
   error.setAttribute('role', 'alert');
   const actions = element('div', 'scrap-postit-actions');
-  const cancel = element('button', '', 'Cancel');
+  const cancel = element('button', '', tr('Cancel'));
   cancel.type = 'button';
-  const submit = element('button', 'primary', 'Save note');
+  const submit = element('button', 'primary', tr('Save note'));
   submit.type = 'submit';
-  submit.title = 'Save note (⌘+Enter or Ctrl+Enter)';
+  submit.title = tr('Save note (⌘+Enter or Ctrl+Enter)');
   submit.setAttribute('aria-keyshortcuts', 'Meta+Enter Control+Enter');
   input.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229 || event.altKey
@@ -1183,13 +1189,13 @@ function galleryPostit(scrap, note, draft = false) {
   const currentScrap = () => galleryScraps[galleryIndex]?.id === scrap.id && data.scraps.find(({ id }) => id === scrap.id);
 
   if (!draft) {
-    const remove = element('button', 'scrap-postit-remove', 'Remove Post-it');
+    const remove = element('button', 'scrap-postit-remove', tr('Remove Post-it'));
     remove.type = 'button';
     remove.onclick = () => {
       const current = currentScrap();
-      if (!current || !window.confirm('Remove this Post-it and its text from the scrap?')) return;
+      if (!current || !window.confirm(tr('Remove this Post-it and its text from the scrap?'))) return;
       if (!removeGalleryPostit(current, note.id)) {
-        error.textContent = 'Could not remove the Post-it. Try again.';
+        error.textContent = tr('Could not remove the Post-it. Try again.');
       }
     };
     form.append(remove);
@@ -1213,7 +1219,7 @@ function galleryPostit(scrap, note, draft = false) {
     if (!current) return;
     const text = input.value.trim();
     if (!text && draft) {
-      error.textContent = 'Write a note before saving.';
+      error.textContent = tr('Write a note before saving.');
       return;
     }
     if (text === note.text) {
@@ -1225,15 +1231,15 @@ function galleryPostit(scrap, note, draft = false) {
       : existing.map((item) => item.id === note.id ? { ...item, text } : item).filter((item) => item.text);
     const combined = combinedPostitText(revised);
     if (!combined && !hasScrapContentBesidesNotes(current)) {
-      error.textContent = 'Keep a note on this scrap or add other content in Edit scrap.';
+      error.textContent = tr('Keep a note on this scrap or add other content in Edit scrap.');
       return;
     }
     if (combined.length > maxScrapNoteLength) {
-      error.textContent = 'Keep the total note text to 2,000 characters.';
+      error.textContent = tr('Keep the total note text to 2,000 characters.');
       return;
     }
     if (!saveGalleryPostits(current, revised, note.id)) {
-      error.textContent = 'Could not save the note. Your draft is still here.';
+      error.textContent = tr('Could not save the note. Your draft is still here.');
     }
   };
   postit.append(button, form);
@@ -1262,7 +1268,7 @@ function closeGalleryPostit() {
   const form = activePostitEditor();
   if (!form) return true;
   const input = form.querySelector('textarea');
-  if (input.value.trim() !== input.defaultValue.trim() && !window.confirm('Discard your unsaved note?')) return false;
+  if (input.value.trim() !== input.defaultValue.trim() && !window.confirm(tr('Discard your unsaved note?'))) return false;
   dismissGalleryPostit(form);
   return true;
 }
@@ -1372,9 +1378,9 @@ function gallerySpread(scrap) {
   const visual = element('div', 'scrap-book-page scrap-page-visual');
   const copy = element('div', 'scrap-page-copy');
   const untitledNote = !image && scrap.note && !scrap.title && !scrap.preview?.title;
-  copy.append(element('h2', '', untitledNote ? 'Note' : label));
+  copy.append(element('h2', '', untitledNote ? tr('Note') : label));
   if (url && !image) {
-    const link = element('a', 'scrap-gallery-link', 'Open original ↗');
+    const link = element('a', 'scrap-gallery-link', tr('Open original ↗'));
     link.href = url.href;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
@@ -1549,7 +1555,7 @@ byId('open-scrap-gallery').onclick = () => {
   if (!galleryScraps.length) return;
   galleryIndex = 0;
   boardScrollY = window.scrollY;
-  byId('scrap-gallery-heading').textContent = board.name;
+  byId('scrap-gallery-heading').textContent = boardDisplayName(board);
   galleryThumbnails.replaceChildren(...galleryScraps.map(galleryThumbnail));
   view('scrap-gallery');
   galleryThumbnails.scrollLeft = 0;
@@ -1639,6 +1645,8 @@ galleryStage.addEventListener('click', (event) => {
 }, true);
 
 const settingsTheme = byId('settings-theme');
+const settingsLanguage = byId('settings-language');
+const settingsDialog = byId('settings-dialog');
 const themeSwatches = byId('theme-swatches');
 const appearance = byId('settings-form').elements.namedItem('appearance');
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
@@ -1676,7 +1684,7 @@ async function storeImage(file, maxDimension, maxBytes) {
       if (blob && blob.size <= maxBytes) return readImage(blob);
       scale *= 0.65;
     }
-    throw new Error('Could not resize image.');
+    throw new Error(tr('Could not resize image.'));
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -1687,8 +1695,8 @@ function updateSettingsPhotoControls() {
   const hasNewPhoto = settingsPhoto.files.length > 0;
   byId('remove-settings-photo').hidden = !hasSavedPhoto && !hasNewPhoto;
   byId('settings-photo-hint').textContent = hasNewPhoto
-    ? 'This photo will become your icon when you save.'
-    : hasSavedPhoto ? 'Currently using your uploaded photo. Choose an emoji to switch back.' : 'Up to 20 MB.';
+    ? tr('This photo will become your icon when you save.')
+    : hasSavedPhoto ? tr('Currently using your uploaded photo. Choose an emoji to switch back.') : tr('Up to 20 MB.');
 }
 
 function appearanceMode(value) {
@@ -1704,13 +1712,20 @@ function renderSwatches() {
   }
 }
 
+function savedPlannerLanguage() {
+  return data.settings.language === 'ko' ? 'ko' : 'en';
+}
+
 function renderSettings() {
+  const savedLanguage = savedPlannerLanguage();
+  if (applyPlannerLanguage(settingsDialog.open ? settingsLanguage.value : savedLanguage)) renderHistory();
+  byId('settings-language-hint').hidden = plannerLanguage === savedLanguage;
   document.documentElement.dataset.theme = data.settings.theme;
   const mode = appearanceMode(data.settings.appearance);
   document.documentElement.dataset.mode = mode;
   byId('page-color-scheme').content = mode === 'light' ? 'only light' : 'dark';
-  document.title = data.settings.name;
-  byId('planner-name').textContent = data.settings.name;
+  document.title = plannerDisplayName();
+  byId('planner-name').textContent = document.title;
   const icon = byId('planner-icon');
   const { iconType, iconValue } = data.settings;
   icon.textContent = iconType === 'emoji' ? iconValue : '📚';
@@ -1728,13 +1743,23 @@ byId('open-settings').onclick = () => {
   byId('settings-emoji').value = data.settings.iconType === 'emoji' ? data.settings.iconValue : '';
   byId('settings-photo').value = '';
   settingsPhotoRemoved = false;
-  updateSettingsPhotoControls();
-  byId('settings-name').value = data.settings.name;
+  byId('settings-name').value = data.settings.name === defaultSettings.name ? '' : data.settings.name;
+  settingsLanguage.value = savedPlannerLanguage();
   settingsTheme.value = data.settings.theme;
   appearance.value = data.settings.appearance;
   renderSwatches();
-  byId('settings-dialog').showModal();
+  settingsDialog.showModal();
+  if (plannerLanguage !== settingsLanguage.value) render();
+  updateSettingsPhotoControls();
 };
+settingsLanguage.addEventListener('change', () => {
+  if (!settingsDialog.open) return;
+  render();
+  updateSettingsPhotoControls();
+});
+settingsDialog.addEventListener('close', () => {
+  if (!settingsDialog.open && plannerLanguage !== savedPlannerLanguage()) render();
+});
 byId('settings-form').addEventListener('change', renderSwatches);
 settingsPhoto.onchange = updateSettingsPhotoControls;
 settingsEmoji.oninput = () => {
@@ -1757,23 +1782,22 @@ document.querySelectorAll('[data-emoji]').forEach((button) => {
 });
 systemDark.addEventListener('change', () => {
   if (data.settings.appearance === 'system') renderSettings();
-  if (byId('settings-dialog').open) renderSwatches();
+  if (settingsDialog.open) renderSwatches();
 });
 byId('settings-form').onsubmit = async (event) => {
   event.preventDefault();
   const session = settingsSession;
   const error = byId('settings-error');
-  const dialog = byId('settings-dialog');
   error.textContent = '';
   const name = byId('settings-name').value.trim() || defaultSettings.name;
   const file = settingsPhoto.files[0];
   const usePhoto = file || (data.settings.iconType === 'photo' && !settingsPhotoRemoved);
   const iconType = usePhoto ? 'photo' : settingsEmoji.value.trim() ? 'emoji' : 'default';
-  const settings = { name, theme: settingsTheme.value, appearance: appearance.value, iconType, iconValue: '' };
+  const settings = { name, language: settingsLanguage.value === 'ko' ? 'ko' : 'en', theme: settingsTheme.value, appearance: appearance.value, iconType, iconValue: '' };
   if (iconType === 'emoji') {
     const emoji = byId('settings-emoji').value.trim();
     if (!/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(emoji)) {
-      error.textContent = 'Choose or enter an emoji.';
+      error.textContent = tr('Choose or enter an emoji.');
       return;
     }
     settings.iconValue = emoji;
@@ -1781,31 +1805,32 @@ byId('settings-form').onsubmit = async (event) => {
   if (iconType === 'photo') {
     if (file) {
       if (!/^image\/(png|jpeg|webp|gif|avif)$/.test(file.type) || file.size > maxImageBytes) {
-        error.textContent = 'Choose a PNG, JPEG, WebP, GIF, or AVIF image up to 20 MB.';
+        error.textContent = tr('Choose a PNG, JPEG, WebP, GIF, or AVIF image up to 20 MB.');
         return;
       }
       try {
         settings.iconValue = await storeImage(file, 256, 128 * 1024);
       } catch {
-        if (dialog.open && session === settingsSession) error.textContent = 'Could not read that photo.';
+        if (settingsDialog.open && session === settingsSession) error.textContent = tr('Could not read that photo.');
         return;
       }
-      if (!dialog.open || session !== settingsSession || settingsPhoto.files[0] !== file) return;
+      if (!settingsDialog.open || session !== settingsSession || settingsPhoto.files[0] !== file
+          || settingsLanguage.value !== settings.language) return;
     } else {
       settings.iconValue = data.settings.iconValue;
     }
   }
-  if (save({ ...data, settings })) dialog.close();
-  else error.textContent = 'Could not save your settings. Try a smaller photo.';
+  if (save({ ...data, settings })) settingsDialog.close();
+  else error.textContent = tr('Could not save your settings. Try a smaller photo.');
 };
 function renderColorPalette(palette, selected, choose, { colors = tagPalette, collapseCustom = false } = {}) {
   const custom = element(collapseCustom ? 'details' : 'div', 'custom-color');
-  if (collapseCustom) custom.append(element('summary', '', 'Custom color'));
-  const label = element('label', '', collapseCustom ? 'HEX code' : 'Custom color');
+  if (collapseCustom) custom.append(element('summary', '', tr('Custom color')));
+  const label = element('label', '', collapseCustom ? tr('HEX code') : tr('Custom color'));
   const row = element('div', 'custom-color-row');
   const picker = element('input');
   picker.type = 'color';
-  picker.setAttribute('aria-label', 'Choose custom color');
+  picker.setAttribute('aria-label', tr('Choose custom color'));
   const hex = element('input');
   hex.type = 'text';
   hex.id = palette.id + '-hex';
@@ -1814,7 +1839,7 @@ function renderColorPalette(palette, selected, choose, { colors = tagPalette, co
   hex.autocomplete = 'off';
   hex.spellcheck = false;
   label.htmlFor = hex.id;
-  const apply = element('button', 'custom-color-apply', 'Apply');
+  const apply = element('button', 'custom-color-apply', tr('Apply'));
   apply.type = 'button';
 
   function syncCustomColor(color) {
@@ -1836,8 +1861,8 @@ function renderColorPalette(palette, selected, choose, { colors = tagPalette, co
     const button = element('button', 'tag-swatch');
     button.type = 'button';
     button.value = color;
-    button.title = name;
-    button.setAttribute('aria-label', name);
+    button.title = tr(name);
+    button.setAttribute('aria-label', button.title);
     button.setAttribute('aria-pressed', String(color === selected));
     applyTagColor(button, color);
     button.onclick = () => selectColor(color);
@@ -1879,7 +1904,7 @@ function renderTagView() {
     selectedTag = data.taskTags[0] || '';
     tagMenuOpen = false;
   }
-  byId('tags-month').textContent = month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  byId('tags-month').textContent = month.toLocaleDateString(plannerLocale(), { month: 'long', year: 'numeric' });
   const monthKey = keyFor(month).slice(0, 7);
   const monthlyTasks = data.tasks.filter((task) => task.date?.slice(0, 7) === monthKey);
   const firstDay = monthKey + '-01';
@@ -1913,8 +1938,8 @@ function renderTagView() {
       const palette = element('div', 'tag-palette');
       palette.id = 'selected-tag-palette';
       palette.setAttribute('role', 'group');
-      palette.setAttribute('aria-label', 'Tag color');
-      const edit = element('button', 'tag-menu-edit', 'Edit tag');
+      palette.setAttribute('aria-label', tr('Tag color'));
+      const edit = element('button', 'tag-menu-edit', tr('Edit tag'));
       edit.onclick = () => {
         closeTagMenu(true);
         showTagEditor(tag);
@@ -1932,20 +1957,20 @@ function renderTagView() {
     }
     return entry;
   });
-  byId('tag-list').replaceChildren(...(items.length ? items : [element('p', 'empty', 'Create a tag or add one to a task or event.')]));
-  byId('tag-tasks-heading').textContent = selectedTag || 'Tasks and events';
+  byId('tag-list').replaceChildren(...(items.length ? items : [element('p', 'empty', tr('Create a tag or add one to a task or event.'))]));
+  byId('tag-tasks-heading').textContent = selectedTag || tr('Tasks and events');
   const tasks = monthlyTasks.filter((task) => task.tags?.includes(selectedTag))
     .sort((a, b) => a.date.localeCompare(b.date));
   const events = monthlyEvents.filter((event) => event.tags?.includes(selectedTag))
     .sort((a, b) => a.date.localeCompare(b.date));
   byId('tag-tasks').replaceChildren(...(selectedTag ? [
-    element('h3', 'group', 'Tasks'),
-    ...(tasks.length ? tasks.map((task) => taskRow(task, true, false)) : [element('p', 'empty', 'No tasks this month.')]),
+    element('h3', 'group', tr('Tasks')),
+    ...(tasks.length ? tasks.map((task) => taskRow(task, true, false)) : [element('p', 'empty', tr('No tasks this month.'))]),
   ] : []));
   byId('tag-events').replaceChildren(...(selectedTag ? [
-    element('h3', 'group', 'Events'),
+    element('h3', 'group', tr('Events')),
     ...(events.length ? events.map((event) => eventRow(event, event.date < firstDay ? firstDay : event.date, true))
-      : [element('p', 'empty', 'No events this month.')]),
+      : [element('p', 'empty', tr('No events this month.'))]),
   ] : []));
   return selectedButton;
 }
@@ -1953,7 +1978,7 @@ function renderTagView() {
 function showTagEditor(tag = '') {
   editingTag = tag;
   chosenTagColor = Object.hasOwn(data.tagColors, tag) ? data.tagColors[tag] : tag ? '' : 'theme:graphite';
-  byId('tag-dialog-title').textContent = tag ? 'Edit tag' : 'New tag';
+  byId('tag-dialog-title').textContent = tag ? tr('Edit tag') : tr('New tag');
   byId('manage-tag-name').value = tag;
   byId('tag-error').textContent = '';
   byId('delete-tag').hidden = !tag;
@@ -1982,7 +2007,7 @@ byId('tag-form').onsubmit = (event) => {
   const name = byId('manage-tag-name').value.trim().replace(/\s+/g, ' ');
   if (!name) return;
   if (data.taskTags.some((tag) => tag !== editingTag && tag.toLowerCase() === name.toLowerCase())) {
-    byId('tag-error').textContent = 'A tag already uses that name.';
+    byId('tag-error').textContent = tr('A tag already uses that name.');
     return;
   }
   const taskTags = editingTag ? data.taskTags.map((tag) => tag === editingTag ? name : tag) : [...data.taskTags, name];
@@ -2003,14 +2028,13 @@ byId('delete-tag').onclick = () => {
   if (!editingTag) return;
   const taskCount = data.tasks.filter((task) => task.tags?.includes(editingTag)).length;
   const eventCount = data.events.filter((event) => event.tags?.includes(editingTag)).length;
-  const assignments = [
-    taskCount && taskCount + (taskCount === 1 ? ' task' : ' tasks'),
-    eventCount && eventCount + (eventCount === 1 ? ' event' : ' events'),
-  ].filter(Boolean).join(' and ');
-  byId('delete-tag-heading').textContent = 'Delete “' + editingTag + '”?';
+  const tasks = taskCount ? tr(taskCount === 1 ? '{count} task' : '{count} tasks', { count: taskCount }) : '';
+  const events = eventCount ? tr(eventCount === 1 ? '{count} event' : '{count} events', { count: eventCount }) : '';
+  const assignments = tasks && events ? tr('{first} and {second}', { first: tasks, second: events }) : tasks || events;
+  byId('delete-tag-heading').textContent = tr('Delete “{name}”?', { name: editingTag });
   byId('delete-tag-message').textContent = assignments
-    ? 'This deletes the tag and removes it from ' + assignments + '. Your tasks and events will stay in the planner.'
-    : 'This deletes the tag and its color from your planner.';
+    ? tr('This deletes the tag and removes it from {items}. Your tasks and events will stay in the planner.', { items: assignments })
+    : tr('This deletes the tag and its color from your planner.');
   byId('delete-tag-dialog').showModal();
 };
 byId('cancel-tag-delete').onclick = () => byId('delete-tag-dialog').close();
@@ -2075,22 +2099,22 @@ byId('event-form').onsubmit = (submit) => {
   const error = byId('event-error');
   error.textContent = '';
   if (!title || !date) {
-    error.textContent = 'Enter an event name and date.';
+    error.textContent = tr('Enter an event name and date.');
     return;
   }
   if (endDate < date) {
-    error.textContent = 'Choose an end date on or after the start date.';
+    error.textContent = tr('Choose an end date on or after the start date.');
     return;
   }
   if (end && (!start || (endDate === date && end <= start))) {
-    error.textContent = 'Choose an end time after the start time.';
+    error.textContent = tr('Choose an end time after the start time.');
     return;
   }
   const tags = eventTagEditor.read();
   const taskTags = [...new Set([...data.taskTags, ...tags])];
   const event = { id: activeEvent || crypto.randomUUID(), title, date, endDate, start, end, tags };
   const events = activeEvent ? data.events.map((item) => item.id === activeEvent ? { ...item, ...event } : item) : [...data.events, event];
-  if (save({ ...data, events, taskTags }, 'Event saved for ' + shortDate(date))) byId('event-dialog').close();
+  if (save({ ...data, events, taskTags }, tr('Event saved for {date}', { date: shortDate(date) }))) byId('event-dialog').close();
 };
 const icalDialog = byId('ical-dialog');
 const icalFile = byId('ical-file');
@@ -2110,7 +2134,7 @@ byId('ical-form').onsubmit = async (event) => {
   const session = importSession;
   const file = icalFile.files[0];
   if (!file || file.size > 10 * 1024 * 1024) {
-    icalResult.textContent = 'Choose an .ics or .csv file up to 10 MB.';
+    icalResult.textContent = tr('Choose an .ics or .csv file up to 10 MB.');
     return;
   }
   const importButton = byId('import-ical');
@@ -2128,15 +2152,15 @@ byId('ical-form').onsubmit = async (event) => {
     }
     if (!imported.length || save({ ...data, events: [...data.events, ...imported] })) {
       const duplicates = events.length - imported.length;
-      const message = [imported.length + ' imported'];
-      if (duplicates) message.push(duplicates + ' already in your planner');
-      if (skipped) message.push(skipped + ' skipped');
+      const message = [tr('{count} imported', { count: imported.length })];
+      if (duplicates) message.push(tr('{count} already in your planner', { count: duplicates }));
+      if (skipped) message.push(tr('{count} skipped', { count: skipped }));
       icalResult.textContent = message.join(' · ');
     } else {
-      icalResult.textContent = 'Could not save these events to browser storage.';
+      icalResult.textContent = tr('Could not save these events to browser storage.');
     }
   } catch (error) {
-    if (icalDialog.open && session === importSession) icalResult.textContent = error.message;
+    if (icalDialog.open && session === importSession) icalResult.textContent = error instanceof SyntaxError ? tr('Could not read this calendar file.') : error.message;
   } finally {
     importButton.disabled = false;
   }
@@ -2179,25 +2203,26 @@ byId('restore-form').onsubmit = async (event) => {
   const button = byId('restore-backup');
   const file = input.files[0];
   if (!file || file.size > 10 * 1024 * 1024) {
-    result.textContent = 'Choose a backup file up to 10 MB.';
+    result.textContent = tr('Choose a backup file up to 10 MB.');
     return;
   }
   button.disabled = true;
   try {
     const restored = decodePlannerBackup(await file.text());
     if (!dialog.open || input.files[0] !== file) return;
-    if (!window.confirm('Replace this browser’s planner with this backup?')) return;
+    if (!window.confirm(tr('Replace this browser’s planner with this backup?'))) return;
     const previousBoard = activeBoard;
     activeBoard = restored.boards[0]?.id || '';
-    if (save(restored)) {
+    const settings = { ...restored.settings, language: restored.settings.language ?? plannerLanguage };
+    if (save({ ...restored, settings })) {
       input.value = '';
-      result.textContent = 'Backup restored.';
+      result.textContent = tr('Backup restored.');
     } else {
       activeBoard = previousBoard;
-      result.textContent = 'Could not save the backup in this browser.';
+      result.textContent = tr('Could not save the backup in this browser.');
     }
   } catch (error) {
-    if (dialog.open && input.files[0] === file) result.textContent = error.message;
+    if (dialog.open && input.files[0] === file) result.textContent = error instanceof SyntaxError ? tr('Could not read this backup file.') : error.message;
   } finally {
     button.disabled = false;
   }
@@ -2261,11 +2286,11 @@ byId('board-form').onsubmit = (submit) => {
   const error = byId('board-error');
   error.textContent = '';
   if (!name) {
-    error.textContent = 'Enter a board name.';
+    error.textContent = tr('Enter a board name.');
     return;
   }
   if (data.boards.some((board) => board.id !== editingBoard && board.name.toLowerCase() === name.toLowerCase())) {
-    error.textContent = 'A board already uses that name.';
+    error.textContent = tr('A board already uses that name.');
     return;
   }
   const board = { id: editingBoard || crypto.randomUUID(), name };
@@ -2287,20 +2312,20 @@ byId('delete-board').onclick = () => {
   const otherBoards = data.boards.filter((item) => item.id !== board.id);
   const needsDestination = count > 0;
   const canDelete = !needsDestination || otherBoards.length > 0;
-  byId('delete-board-heading').textContent = 'Delete ' + board.name + '?';
+  byId('delete-board-heading').textContent = tr('Delete {name}?', { name: boardDisplayName(board) });
   byId('delete-board-message').textContent = !canDelete
-    ? 'Create another board first so you have somewhere to move these scraps.'
+    ? tr('Create another board first so you have somewhere to move these scraps.')
     : needsDestination
-      ? 'Choose where to move the ' + (count === 1 ? 'scrap' : count + ' scraps') + ' from this board.'
-      : 'This board is empty and will be removed.';
+      ? tr('Choose where to move the {items} from this board.', { items: count === 1 && plannerLanguage === 'en' ? 'scrap' : tr('{count} scraps', { count }) })
+      : tr('This board is empty and will be removed.');
   byId('move-scraps-field').hidden = !needsDestination || !canDelete;
   byId('confirm-board-delete').disabled = !canDelete;
-  byId('confirm-board-delete').textContent = needsDestination ? 'Move scraps and delete' : 'Delete board';
+  byId('confirm-board-delete').textContent = needsDestination ? tr('Move scraps and delete') : tr('Delete board');
   moveScrapsTo.required = needsDestination && canDelete;
-  const placeholder = element('option', '', 'Choose a board');
+  const placeholder = element('option', '', tr('Choose a board'));
   placeholder.value = '';
   moveScrapsTo.replaceChildren(placeholder, ...otherBoards.map((destination) => {
-    const option = element('option', '', destination.name);
+    const option = element('option', '', boardDisplayName(destination));
     option.value = destination.id;
     return option;
   }));
@@ -2320,7 +2345,7 @@ byId('delete-board-form').onsubmit = (event) => {
     : data.scraps;
   const previousBoard = activeBoard;
   activeBoard = destination?.id || boards[0]?.id || '';
-  if (save({ ...data, boards, scraps }, 'Board deleted.')) {
+  if (save({ ...data, boards, scraps }, tr('Board deleted.'))) {
     deleteBoardDialog.close();
     (boardMenuTrigger || createToggle).focus();
   } else {
@@ -2346,7 +2371,7 @@ function scrapFields() {
 
 function mayCloseScrap() {
   const dirty = scrapFields() !== scrapBaseline || byId('scrap-image').files.length > 0;
-  return !dirty || window.confirm('Discard your unsaved scrap changes?');
+  return !dirty || window.confirm(tr('Discard your unsaved scrap changes?'));
 }
 
 const dialogViewport = window.visualViewport;
@@ -2397,7 +2422,7 @@ byId('open-recap').onclick = () => {
     scrapCount++;
   }
   const boards = data.boards.filter((board) => counts.has(board.id))
-    .map((board) => ({ name: board.name, count: counts.get(board.id) }))
+    .map((board) => ({ name: boardDisplayName(board), count: counts.get(board.id) }))
     .sort((a, b) => b.count - a.count);
   const events = new Map();
   const lastDay = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
@@ -2413,8 +2438,8 @@ byId('open-recap').onclick = () => {
     .map((event) => ({ title: event.title, date: event.date, lastDate: lastCalendarDay(event) }));
   const canvas = byId('monthly-receipt');
   drawMonthlyReceipt(canvas, {
-    key, name: data.settings.name, tasks, events: listedEvents, boards, scrapCount, days: days.size,
-    monthLabel: month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+    key, name: plannerDisplayName(), tasks, events: listedEvents, boards, scrapCount, days: days.size,
+    monthLabel: month.toLocaleDateString(plannerLocale(), { month: 'long', year: 'numeric' }),
   });
   const download = byId('download-receipt');
   download.href = canvas.toDataURL('image/png');
@@ -2426,24 +2451,32 @@ const historyList = byId('history-list');
 const historyEntries = [...releaseHistory].reverse();
 if (unreleasedChanges.length) historyEntries.unshift(['Unreleased', ...unreleasedChanges]);
 
-historyList.replaceChildren(...historyEntries.map(([version, ...notes]) => {
-  const entry = element('li', 'history-entry');
-  const heading = element('h3', 'history-version', version);
-  if (version !== 'Unreleased') {
-    const [, minor = 0, patch = 0] = version.slice(1).split('.').map(Number);
-    const kind = patch > 0 ? 'Patch' : minor > 0 ? 'Minor' : 'Major';
-    heading.append(element('span', 'release-kind', kind));
-  }
-  entry.append(heading);
-  if (notes.length === 1) {
-    entry.append(element('p', '', notes[0]));
-  } else {
-    const changes = element('ul', 'release-notes');
-    changes.append(...notes.map((note) => element('li', '', note)));
-    entry.append(changes);
-  }
-  return entry;
-}));
+function renderHistory() {
+  historyList.replaceChildren(...historyEntries.map(([version, ...notes]) => {
+    const entry = element('li', 'history-entry');
+    const heading = element('h3', 'history-version', version === 'Unreleased' ? tr(version) : version);
+    if (version !== 'Unreleased') {
+      const [, minor = 0, patch = 0] = version.slice(1).split('.').map(Number);
+      const kind = patch > 0 ? 'Patch' : minor > 0 ? 'Minor' : 'Major';
+      heading.append(element('span', 'release-kind', tr(kind)));
+    }
+    entry.append(heading);
+    const noteElements = notes.map((note) => {
+      const korean = plannerLanguage === 'ko' ? koreanReleaseNotes.get(note) : undefined;
+      const item = element(notes.length === 1 ? 'p' : 'li', '', korean || note);
+      item.lang = korean ? 'ko' : 'en';
+      return item;
+    });
+    if (noteElements.length === 1) {
+      entry.append(noteElements[0]);
+    } else {
+      const changes = element('ul', 'release-notes');
+      changes.append(...noteElements);
+      entry.append(changes);
+    }
+    return entry;
+  }));
+}
 byId('open-history').onclick = () => {
   byId('history-dialog').showModal();
   historyList.scrollTop = 0;
@@ -2494,23 +2527,23 @@ byId('scrap-form').onsubmit = async (event) => {
   const note = byId('scrap-note').value.trim();
   const link = byId('scrap-link').value.trim();
   if (link && !/^https?:\/\//i.test(link)) {
-    error.textContent = 'Use an http or https link.';
+    error.textContent = tr('Use an http or https link.');
     return;
   }
   if (!title && !note && !link && !file && !previous?.image) {
-    error.textContent = 'Add a title, note, link, or image.';
+    error.textContent = tr('Add a title, note, link, or image.');
     return;
   }
   let image = scrapImageRemoved ? '' : previous?.image || '';
   if (file) {
     if (!file.type.startsWith('image/') || file.size > maxImageBytes) {
-      error.textContent = 'Choose an image up to 20 MB.';
+      error.textContent = tr('Choose an image up to 20 MB.');
       return;
     }
     try {
       image = await storeImage(file, 1600, 512 * 1024);
     } catch {
-      if (byId('scrap-dialog').open && session === scrapSession) error.textContent = 'Could not process that image. Try a smaller file or another format.';
+      if (byId('scrap-dialog').open && session === scrapSession) error.textContent = tr('Could not process that image. Try a smaller file or another format.');
       return;
     }
   }
@@ -2518,7 +2551,7 @@ byId('scrap-form').onsubmit = async (event) => {
   if (linkPreviewsEnabled && link && !preview) {
     cancelPreview();
     try {
-      showDraft(element('p', 'hint', 'Loading preview…'));
+      showDraft(element('p', 'hint', tr('Loading preview…')));
       preview = await loadPreview(link);
     } catch {
       // Links can still be saved when a source does not provide metadata.
@@ -2526,7 +2559,7 @@ byId('scrap-form').onsubmit = async (event) => {
   }
   if (!byId('scrap-dialog').open || session !== scrapSession) return;
   if (scrapFields() !== fields || byId('scrap-image').files[0] !== file) {
-    error.textContent = 'Your scrap changed while saving. Select Save scrap again.';
+    error.textContent = tr('Your scrap changed while saving. Select Save scrap again.');
     return;
   }
   const updatedOn = keyFor(new Date());
@@ -2539,9 +2572,9 @@ byId('scrap-form').onsubmit = async (event) => {
     scrap.postits = postitsWithEditedText(scrapPostits(previous), note);
   }
   const scraps = previous ? data.scraps.map((item) => item.id === id ? scrap : item) : [...data.scraps, scrap];
-  const message = boardId === activeBoard ? '' : 'Saved to ' + data.boards.find((board) => board.id === boardId).name;
+  const message = boardId === activeBoard ? '' : tr('Saved to {name}', { name: boardDisplayName(data.boards.find((board) => board.id === boardId)) });
   if (save({ ...data, scraps }, message)) byId('scrap-dialog').close();
-  else error.textContent = 'Browser storage is full. Try a smaller image.';
+  else error.textContent = tr('Browser storage is full. Try a smaller image.');
 };
 
 render();

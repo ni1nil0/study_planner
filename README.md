@@ -6,6 +6,10 @@ The Python edition and local setup instructions are on the `main` branch.
 
 ## Update history
 
+### v3.3
+
+- Switch between English and Korean in Settings, including localized dates, dialogs, monthly recaps, and update history. Preview the language before saving it.
+
 ### v3.2
 
 - Keep the task sidebar focused on incomplete tasks and tuck completed ones into a collapsed list.

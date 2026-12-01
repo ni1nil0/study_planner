@@ -13,7 +13,7 @@ function readCalendarCsvRows(text) {
       } else if (quoted || !value) {
         quoted = !quoted;
       } else {
-        throw new Error('A quoted field in the CSV is invalid.');
+        throw new Error(tr('A quoted field in the CSV is invalid.'));
       }
     } else if (!quoted && (character === ',' || character === '\n')) {
       row.push(value);
@@ -26,7 +26,7 @@ function readCalendarCsvRows(text) {
       value += character;
     }
   }
-  if (quoted) throw new Error('A quoted field in the CSV is unfinished.');
+  if (quoted) throw new Error(tr('A quoted field in the CSV is unfinished.'));
   row.push(value);
   if (row.some((field) => field.trim())) rows.push(row);
   return rows;
@@ -56,7 +56,7 @@ function parseCalendarCsv(text) {
   const headers = firstRow?.map((value) => value.trim().toLowerCase()) || [];
   const titleIndex = headers.indexOf('subject');
   const dateIndex = headers.indexOf('start date');
-  if (titleIndex < 0 || dateIndex < 0) throw new Error('CSV requires Subject and Start Date columns.');
+  if (titleIndex < 0 || dateIndex < 0) throw new Error(tr('CSV requires Subject and Start Date columns.'));
   const endingDate = headers.indexOf('end date');
   const startTime = headers.indexOf('start time');
   const endTime = headers.indexOf('end time');

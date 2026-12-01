@@ -4,7 +4,7 @@ function summarizeReceiptItems(items) {
   for (const item of items) {
     if (item.done) done++;
     for (const tag of new Set(item.tags?.length ? item.tags : [''])) {
-      if (!tags.has(tag)) tags.set(tag, { label: tag || 'Untagged', total: 0, done: 0 });
+      if (!tags.has(tag)) tags.set(tag, { label: tag || tr('Untagged'), total: 0, done: 0 });
       const group = tags.get(tag);
       group.total++;
       if (item.done) group.done++;
@@ -64,30 +64,30 @@ function drawMonthlyReceipt(canvas, recap) {
   ctx.fillStyle = ink;
   ctx.fillRect(margin, 28, inner, 26);
   ctx.fillStyle = paper;
-  text('MONTHLY RECEIPT', margin + 9, 45, 12, 'left', inner, true);
+  text(tr('MONTHLY RECEIPT'), margin + 9, 45, 12, 'left', inner, true);
   text(recap.key, width - margin - 9, 45, 12, 'right');
   ctx.fillStyle = ink;
   text(recap.name, width / 2, 82, 14, 'center');
   text(recap.monthLabel, width / 2, 128, 29, 'center', inner, true);
   rule(148);
 
-  text('TASKS', margin, 175, 12, 'left', inner / 2, true);
+  text(tr('TASKS'), margin, 175, 12, 'left', inner / 2, true);
   text(percentage(tasks), margin, 215, 38);
-  text(tasks.done + ' of ' + tasks.total + ' complete', margin, 239, 12, 'left', inner / 2);
-  text('EVENTS', width / 2, 175, 12, 'left', inner / 2, true);
+  text(tr('{done} of {total} complete', tasks), margin, 239, 12, 'left', inner / 2);
+  text(tr('EVENTS'), width / 2, 175, 12, 'left', inner / 2, true);
   text(events.length, width / 2, 215, 38);
   rule(257, true);
-  text('Scraps last saved', margin, 283, 13);
+  text(tr('Scraps last saved'), margin, 283, 13);
   text(recap.scrapCount, width - margin, 283, 13, 'right');
-  text('Days with entries', margin, 307, 13);
+  text(tr('Days with entries'), margin, 307, 13);
   text(recap.days, width - margin, 307, 13, 'right');
   rule(324);
 
   let y = 352;
-  text('TASKS BY TAG', margin, y, 13, 'left', inner, true);
+  text(tr('TASKS BY TAG'), margin, y, 13, 'left', inner, true);
   y += 28;
   if (!tasks.groups.length) {
-    text('No tasks this month', margin, y, 13);
+    text(tr('No tasks this month'), margin, y, 13);
     y += 38;
   }
   for (const group of tasks.groups) {
@@ -102,10 +102,10 @@ function drawMonthlyReceipt(canvas, recap) {
   rule(y - 5, true);
   y += 24;
 
-  text('EVENT LIST', margin, y, 13, 'left', inner, true);
+  text(tr('EVENT LIST'), margin, y, 13, 'left', inner, true);
   y += 28;
   if (!events.length) {
-    text('No events this month', margin, y, 13);
+    text(tr('No events this month'), margin, y, 13);
     y += 25;
   }
   const shortDate = (date) => date.slice(5).replace('-', '/');
@@ -119,10 +119,10 @@ function drawMonthlyReceipt(canvas, recap) {
   rule(y - 5, true);
   y += 24;
 
-  text('MOODBOARD SAVES', margin, y, 13, 'left', inner, true);
+  text(tr('MOODBOARD SAVES'), margin, y, 13, 'left', inner, true);
   y += 28;
   if (!recap.boards.length) {
-    text('No scraps last saved this month', margin, y, 13);
+    text(tr('No scraps last saved this month'), margin, y, 13);
     y += 28;
   }
   for (const board of recap.boards) {
@@ -131,8 +131,8 @@ function drawMonthlyReceipt(canvas, recap) {
     y += 28;
   }
   rule(y - 5);
-  text('END OF RECEIPT', width / 2, y + 24, 12, 'center');
-  canvas.setAttribute('aria-label', recap.monthLabel + '. ' + tasks.done + ' of ' + tasks.total +
-    ' tasks completed. ' + events.length + ' events. ' +
-    recap.scrapCount + ' scraps last saved. ' + recap.days + ' days with entries.');
+  text(tr('END OF RECEIPT'), width / 2, y + 24, 12, 'center');
+  canvas.setAttribute('aria-label', tr('{month}. {done} of {total} tasks completed. {events} events. {scraps} scraps last saved. {days} days with entries.', {
+    month: recap.monthLabel, done: tasks.done, total: tasks.total, events: events.length, scraps: recap.scrapCount, days: recap.days,
+  }));
 }

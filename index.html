@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta id="page-color-scheme" name="color-scheme" content="light dark">
-<title>Study Planner</title>
+<title data-i18n="Study Planner">Study Planner</title>
 <meta name="description" content="A monthly calendar, task list, and moodboard for studying.">
-<link rel="stylesheet" href="style.css?v=6deaf805e3ba">
+<link rel="stylesheet" href="style.css?v=f36d94ed1a5c">
 <script>
 window.addEventListener('error', (event) => {
   const status = document.getElementById('startup-status');
@@ -17,48 +17,49 @@ window.addEventListener('error', (event) => {
   }
 }, true);
 </script>
-<script defer src="ical.js?v=b50b72453349"></script>
-<script defer src="calendar-csv.js?v=66099166c72a"></script>
-<script defer src="backup.js?v=1cc27b9014b5"></script>
-<script defer src="receipt.js?v=69002b405ef8"></script>
-<script defer src="releases.js?v=ad5b870fb23c"></script>
-<script defer src="app.js?v=97d409c72f3b"></script>
+<script defer src="i18n.js?v=2a5ae6501271"></script>
+<script defer src="ical.js?v=e5f6a3f35f2f"></script>
+<script defer src="calendar-csv.js?v=1fbdb7ea759b"></script>
+<script defer src="backup.js?v=74232cd981a6"></script>
+<script defer src="receipt.js?v=085db52f4988"></script>
+<script defer src="releases.js?v=ede3f959f659"></script>
+<script defer src="app.js?v=f67bd4ffbda4"></script>
 </head>
 <body>
 <div class="app-window">
-<header class="top"><div class="titlebar"><span class="window-lights" aria-hidden="true"><i></i><i></i><i></i></span><div class="brand"><span id="planner-icon" class="mark" aria-hidden="true">▦</span><span id="planner-name">Study Planner</span></div></div><nav aria-label="Views"><button id="planner-tab" aria-pressed="true">Planner</button><button id="board-tab" aria-pressed="false">Moodboard</button></nav><button id="open-settings" aria-haspopup="dialog" aria-label="Settings" title="Settings"><span aria-hidden="true">⚙︎</span></button></header>
+<header class="top"><div class="titlebar"><span class="window-lights" aria-hidden="true"><i></i><i></i><i></i></span><div class="brand"><span id="planner-icon" class="mark" aria-hidden="true">▦</span><span id="planner-name">Study Planner</span></div></div><nav aria-label="Views" data-i18n-aria-label="Views"><button id="planner-tab" aria-pressed="true" data-i18n="Planner">Planner</button><button id="board-tab" aria-pressed="false" data-i18n="Moodboard">Moodboard</button></nav><button id="open-settings" aria-haspopup="dialog" aria-label="Settings" title="Settings" data-i18n-aria-label="Settings" data-i18n-title="Settings"><span aria-hidden="true">⚙︎</span></button></header>
 <main>
-<p id="startup-status" role="status">Opening Study Planner…</p>
-<noscript><p class="hint">Open Study Planner in a browser with JavaScript enabled.</p></noscript>
+<p id="startup-status" role="status" data-i18n="Opening Study Planner…">Opening Study Planner…</p>
+<noscript><p class="hint" data-i18n="Open Study Planner in a browser with JavaScript enabled.">Open Study Planner in a browser with JavaScript enabled.</p></noscript>
 <section id="planner">
 <div class="layout">
 <section class="calendar" aria-labelledby="month-title">
-<header class="heading"><h1 id="month-title"></h1><div class="controls"><button id="previous" aria-label="Previous month">‹</button><button id="today">Today</button><button id="next" aria-label="Next month">›</button></div></header>
+<header class="heading"><h1 id="month-title"></h1><div class="controls"><button id="previous" aria-label="Previous month" data-i18n-aria-label="Previous month">‹</button><button id="today" data-i18n="Today">Today</button><button id="next" aria-label="Next month" data-i18n-aria-label="Next month">›</button></div></header>
 <div class="calendar-options">
 <details id="calendar-filter" class="calendar-filter">
-<summary>Calendar filters <span id="tag-filter-status"></span></summary>
+<summary><span data-i18n="Calendar filters">Calendar filters</span> <span id="tag-filter-status"></span></summary>
 <div class="calendar-filter-body">
-<div class="filters" role="group" aria-label="Visible item types">
-<label><input id="show-tasks" type="checkbox" checked> Tasks</label>
-<label><input id="show-events" type="checkbox" checked> Events</label>
+<div class="filters" role="group" aria-label="Visible item types" data-i18n-aria-label="Visible item types">
+<label><input id="show-tasks" type="checkbox" checked> <span data-i18n="Tasks">Tasks</span></label>
+<label><input id="show-events" type="checkbox" checked> <span data-i18n="Events">Events</span></label>
 </div>
-<h3>Tags</h3>
-<div id="tag-filter-options" role="group" aria-label="Visible tags"></div>
-<div class="filter-actions"><button id="reset-tag-filter" type="button">Show all tags</button><button id="manage-planner-tags" type="button">Manage tags</button></div>
+<h3 data-i18n="Tags">Tags</h3>
+<div id="tag-filter-options" role="group" aria-label="Visible tags" data-i18n-aria-label="Visible tags"></div>
+<div class="filter-actions"><button id="reset-tag-filter" type="button" data-i18n="Show all tags">Show all tags</button><button id="manage-planner-tags" type="button" data-i18n="Manage tags">Manage tags</button></div>
 </div>
 </details>
-<button id="open-recap" class="primary" aria-haspopup="dialog">Monthly recap</button>
+<button id="open-recap" class="primary" aria-haspopup="dialog" data-i18n="Monthly recap">Monthly recap</button>
 </div>
-<div class="weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+<div class="weekdays" aria-hidden="true"><span data-i18n="Sun">Sun</span><span data-i18n="Mon">Mon</span><span data-i18n="Tue">Tue</span><span data-i18n="Wed">Wed</span><span data-i18n="Thu">Thu</span><span data-i18n="Fri">Fri</span><span data-i18n="Sat">Sat</span></div>
 <div id="days" class="days"></div>
 </section>
 <aside class="panel" aria-labelledby="tasks-title">
-<h2 id="tasks-title">Tasks <span id="task-count" class="task-count" title="Incomplete tasks"></span></h2>
-<form id="task-form" class="inline"><input id="task-input" aria-label="New task" placeholder="Add a task…" maxlength="160" required><button aria-label="Add task">+</button></form>
-<p class="hint">Drag a task onto a date, or open it to schedule.</p>
+<h2 id="tasks-title"><span data-i18n="Tasks">Tasks</span> <span id="task-count" class="task-count" title="Incomplete tasks" data-i18n-title="Incomplete tasks"></span></h2>
+<form id="task-form" class="inline"><input id="task-input" aria-label="New task" placeholder="Add a task…" maxlength="160" required data-i18n-aria-label="New task" data-i18n-placeholder="Add a task…"><button aria-label="Add task" data-i18n-aria-label="Add task">+</button></form>
+<p class="hint" data-i18n="Drag a task onto a date, or open it to schedule.">Drag a task onto a date, or open it to schedule.</p>
 <div id="tasks"></div>
 <details id="completed-tasks" class="completed-tasks" hidden>
-<summary>Completed <span id="completed-task-count" class="task-count"></span></summary>
+<summary><span data-i18n="Completed">Completed</span> <span id="completed-task-count" class="task-count"></span></summary>
 <div id="completed-task-list" class="completed-task-list"></div>
 </details>
 </aside>
@@ -66,45 +67,45 @@ window.addEventListener('error', (event) => {
 </section>
 <section id="board" hidden>
 <header class="heading">
-<h1>Moodboard</h1>
+<h1 data-i18n="Moodboard">Moodboard</h1>
 <div class="controls board-view-controls">
-<button id="show-all-boards" type="button" aria-pressed="false">All boards</button>
-<button id="open-scrap-gallery" type="button" aria-controls="scrap-gallery">Scrapbook</button>
+<button id="show-all-boards" type="button" aria-pressed="false" data-i18n="All boards">All boards</button>
+<button id="open-scrap-gallery" type="button" aria-controls="scrap-gallery" data-i18n="Scrapbook">Scrapbook</button>
 </div>
 </header>
 <div class="board-toolbar">
-<span class="board-list-label">Boards</span>
-<div id="board-list" role="group" aria-label="Boards"></div>
-<div id="board-actions" class="board-menu" aria-label="Board actions" hidden>
-<button id="rename-board">Rename board</button>
-<button id="board-color">Board color</button>
-<button id="move-board-left">Move left</button>
-<button id="move-board-right">Move right</button>
-<button id="delete-board" class="danger-text">Delete board</button>
+<span class="board-list-label" data-i18n="Boards">Boards</span>
+<div id="board-list" role="group" aria-label="Boards" data-i18n-aria-label="Boards"></div>
+<div id="board-actions" class="board-menu" aria-label="Board actions" hidden data-i18n-aria-label="Board actions">
+<button id="rename-board" data-i18n="Rename board">Rename board</button>
+<button id="board-color" data-i18n="Board color">Board color</button>
+<button id="move-board-left" data-i18n="Move left">Move left</button>
+<button id="move-board-right" data-i18n="Move right">Move right</button>
+<button id="delete-board" class="danger-text" data-i18n="Delete board">Delete board</button>
 </div>
 </div>
 <div id="board-overview" class="board-overview" hidden></div>
 <div id="scraps"></div>
 <div id="board-create" class="scrap-footer">
-<button id="board-create-toggle" class="create-toggle" type="button" aria-label="Create" aria-expanded="false" aria-controls="board-create-actions"><span class="create-plus" aria-hidden="true"></span></button>
-<div id="board-create-actions" class="create-actions" role="group" aria-label="Create on moodboard" hidden>
-<button id="new-board" type="button"><span>Add board</span></button>
-<button id="new-scrap" type="button"><span>Add scrap</span></button>
+<button id="board-create-toggle" class="create-toggle" type="button" aria-label="Create" aria-expanded="false" aria-controls="board-create-actions" data-i18n-aria-label="Create"><span class="create-plus" aria-hidden="true"></span></button>
+<div id="board-create-actions" class="create-actions" role="group" aria-label="Create on moodboard" hidden data-i18n-aria-label="Create on moodboard">
+<button id="new-board" type="button"><span data-i18n="Add board">Add board</span></button>
+<button id="new-scrap" type="button"><span data-i18n="Add scrap">Add scrap</span></button>
 </div>
 </div>
 </section>
 <section id="tags-view" hidden>
 <header class="heading">
-<div><button id="back-to-planner" type="button">Back to planner</button><h1>Manage tags</h1></div>
-<div class="controls"><button id="tags-previous" aria-label="Previous month">‹</button><span id="tags-month"></span><button id="tags-next" aria-label="Next month">›</button></div>
+<div><button id="back-to-planner" type="button" data-i18n="Back to planner">Back to planner</button><h1 data-i18n="Manage tags">Manage tags</h1></div>
+<div class="controls"><button id="tags-previous" aria-label="Previous month" data-i18n-aria-label="Previous month">‹</button><span id="tags-month"></span><button id="tags-next" aria-label="Next month" data-i18n-aria-label="Next month">›</button></div>
 </header>
 <div class="tags-layout">
-<aside class="panel" aria-label="Manage tags">
-<div class="section-head"><h2>All tags</h2><button id="new-tag">+ Tag</button></div>
+<aside class="panel" aria-label="Manage tags" data-i18n-aria-label="Manage tags">
+<div class="section-head"><h2 data-i18n="All tags">All tags</h2><button id="new-tag" data-i18n="+ Tag">+ Tag</button></div>
 <div id="tag-list"></div>
 </aside>
 <section class="panel" aria-labelledby="tag-tasks-heading">
-<div class="section-head"><h2 id="tag-tasks-heading">Tasks and events</h2></div>
+<div class="section-head"><h2 id="tag-tasks-heading" data-i18n="Tasks and events">Tasks and events</h2></div>
 <div id="tag-tasks"></div>
 <div id="tag-events"></div>
 </section>
@@ -113,211 +114,213 @@ window.addEventListener('error', (event) => {
 <section id="scrap-gallery" aria-labelledby="scrap-gallery-heading" hidden>
 <div class="scrap-gallery-layout">
 <header class="scrap-gallery-header">
-<button id="back-to-board" type="button" aria-label="Back to board"><span aria-hidden="true">‹</span> Board</button>
+<button id="back-to-board" type="button" aria-label="Back to board" data-i18n-aria-label="Back to board"><span aria-hidden="true">‹</span> <span data-i18n="Board">Board</span></button>
 <h1 id="scrap-gallery-heading"></h1>
 </header>
 <div class="scrap-gallery-stage">
 <div id="scrap-gallery-stage" class="scrap-gallery-pages"></div>
-<button id="scrap-edge-previous" class="scrap-page-edge" type="button" aria-label="Turn to previous page"></button>
-<button id="scrap-edge-next" class="scrap-page-edge" type="button" aria-label="Turn to next page"></button>
+<button id="scrap-edge-previous" class="scrap-page-edge" type="button" aria-label="Turn to previous page" data-i18n-aria-label="Turn to previous page"></button>
+<button id="scrap-edge-next" class="scrap-page-edge" type="button" aria-label="Turn to next page" data-i18n-aria-label="Turn to next page"></button>
 </div>
 <div class="scrap-postit-tools">
-<button id="scrap-postit-stack" class="scrap-postit-stack" type="button" aria-label="Add a Post-it note" title="Drag a Post-it onto the book">
-<span class="scrap-postit-stack-icon" aria-hidden="true"><span class="scrap-postit-stack-paper"></span></span><span>Post-its</span>
+<button id="scrap-postit-stack" class="scrap-postit-stack" type="button" aria-label="Add a Post-it note" title="Drag a Post-it onto the book" data-i18n-aria-label="Add a Post-it note" data-i18n-title="Drag a Post-it onto the book">
+<span class="scrap-postit-stack-icon" aria-hidden="true"><span class="scrap-postit-stack-paper"></span></span><span data-i18n="Post-its">Post-its</span>
 </button>
 <div id="scrap-postit-bin" class="scrap-postit-bin" aria-hidden="true">
 <span class="scrap-postit-bin-can"><span class="scrap-postit-bin-body"></span><span id="scrap-postit-bin-mouth" class="scrap-postit-bin-mouth"></span><span class="scrap-postit-bin-lid"></span></span>
-<span>Trash</span>
+<span data-i18n="Trash">Trash</span>
 </div>
 </div>
 <footer class="scrap-gallery-footer">
 <div class="scrap-gallery-footer-line">
 <p id="scrap-gallery-count" aria-live="polite" aria-atomic="true"></p>
-<button id="undo-scrap-postit" type="button" hidden>Undo removal</button>
+<button id="undo-scrap-postit" type="button" hidden data-i18n="Undo removal">Undo removal</button>
 </div>
-<div id="scrap-gallery-thumbnails" class="scrap-gallery-thumbnails" role="group" aria-label="All scraps in this board"></div>
+<div id="scrap-gallery-thumbnails" class="scrap-gallery-thumbnails" role="group" aria-label="All scraps in this board" data-i18n-aria-label="All scraps in this board"></div>
 </footer>
 </div>
 </section>
 </main>
 </div>
-<dialog id="day-dialog"><header class="dialog-head"><h2 id="day-title"></h2><button class="close" aria-label="Close day">×</button></header><form id="day-form" class="inline"><input id="day-input" aria-label="New task for this day" placeholder="Add a task for this day…" maxlength="160" required><button aria-label="Add task to this day">+</button></form><div id="day-tasks"></div>
+<dialog id="day-dialog"><header class="dialog-head"><h2 id="day-title"></h2><button class="close" aria-label="Close day" data-i18n-aria-label="Close day">×</button></header><form id="day-form" class="inline"><input id="day-input" aria-label="New task for this day" placeholder="Add a task for this day…" maxlength="160" required data-i18n-aria-label="New task for this day" data-i18n-placeholder="Add a task for this day…"><button aria-label="Add task to this day" data-i18n-aria-label="Add task to this day">+</button></form><div id="day-tasks"></div>
 <section class="day-events" aria-labelledby="day-events-title">
-<div class="section-head"><h3 id="day-events-title">Events</h3><button id="day-new-event">+ Add event</button></div>
+<div class="section-head"><h3 id="day-events-title" data-i18n="Events">Events</h3><button id="day-new-event" data-i18n="+ Add event">+ Add event</button></div>
 <div id="day-events"></div>
 </section>
 <section class="day-events" aria-labelledby="day-scraps-title">
-<div class="section-head"><h3 id="day-scraps-title">Scraps last saved that day</h3></div>
+<div class="section-head"><h3 id="day-scraps-title" data-i18n="Scraps last saved that day">Scraps last saved that day</h3></div>
 <div id="day-scraps"></div>
 
 </section></dialog>
 <dialog id="event-dialog">
-<header class="dialog-head"><h2 id="event-heading">Add event</h2><button class="close" aria-label="Close event">×</button></header>
+<header class="dialog-head"><h2 id="event-heading" data-i18n="Add event">Add event</h2><button class="close" aria-label="Close event" data-i18n-aria-label="Close event">×</button></header>
 <form id="event-form">
-<label>Event name<input id="event-title" required maxlength="160"></label>
+<label><span data-i18n="Event name">Event name</span><input id="event-title" required maxlength="160"></label>
 <div class="event-times">
-<label>Date<input id="event-date" type="date" required></label>
-<label>End date <span class="optional">(optional)</span><input id="event-end-date" type="date"></label>
+<label><span data-i18n="Date">Date</span><input id="event-date" type="date" required></label>
+<label><span data-i18n="End date">End date</span> <span class="optional" data-i18n="(optional)">(optional)</span><input id="event-end-date" type="date"></label>
 </div>
 <div class="event-times">
-<label>Starts <span class="optional">(optional)</span><input id="event-start" type="time"></label>
-<label>Ends <span class="optional">(optional)</span><input id="event-end" type="time"></label>
+<label><span data-i18n="Starts">Starts</span> <span class="optional" data-i18n="(optional)">(optional)</span><input id="event-start" type="time"></label>
+<label><span data-i18n="Ends">Ends</span> <span class="optional" data-i18n="(optional)">(optional)</span><input id="event-end" type="time"></label>
 </div>
-<fieldset class="task-tag-editor"><legend>Tags</legend>
-<div id="event-edit-tags" class="tag-editor-list" aria-label="Selected tags"></div>
+<fieldset class="task-tag-editor"><legend data-i18n="Tags">Tags</legend>
+<div id="event-edit-tags" class="tag-editor-list" aria-label="Selected tags" data-i18n-aria-label="Selected tags"></div>
 <div class="tag-picker">
 <div class="inline">
-<div class="tag-picker-field"><input id="event-tag-name" role="combobox" aria-expanded="false" aria-controls="event-known-tags" aria-autocomplete="list" aria-label="Tag name" autocomplete="off" placeholder="Choose or create a tag…" maxlength="32"><button id="toggle-event-tags" class="tag-picker-toggle" type="button" aria-label="Show available tags" tabindex="-1"><span aria-hidden="true">▾</span></button></div>
-<button type="button" id="add-event-tag">Add tag</button>
+<div class="tag-picker-field"><input id="event-tag-name" role="combobox" aria-expanded="false" aria-controls="event-known-tags" aria-autocomplete="list" aria-label="Tag name" autocomplete="off" placeholder="Choose or create a tag…" maxlength="32" data-i18n-aria-label="Tag name" data-i18n-placeholder="Choose or create a tag…"><button id="toggle-event-tags" class="tag-picker-toggle" type="button" aria-label="Show available tags" tabindex="-1" data-i18n-aria-label="Show available tags"><span aria-hidden="true">▾</span></button></div>
+<button type="button" id="add-event-tag" data-i18n="Add tag">Add tag</button>
 </div>
-<div id="event-known-tags" class="tag-picker-options" role="listbox" aria-label="Available tags" hidden></div>
+<div id="event-known-tags" class="tag-picker-options" role="listbox" aria-label="Available tags" hidden data-i18n-aria-label="Available tags"></div>
 </div>
 </fieldset>
 <p id="event-error" role="alert"></p>
-<div class="actions"><button type="button" id="delete-event" hidden>Delete event</button><button class="primary">Save event</button></div>
+<div class="actions"><button type="button" id="delete-event" hidden data-i18n="Delete event">Delete event</button><button class="primary" data-i18n="Save event">Save event</button></div>
 </form>
 </dialog>
-<dialog id="task-dialog"><header class="dialog-head"><h2 id="edit-heading">Edit task</h2><button class="close" aria-label="Close task">×</button></header><form id="edit-form"><label>Task<input id="edit-title" required maxlength="160"></label><label>Scheduled date<input id="edit-date" type="date"></label>
-<fieldset class="task-tag-editor"><legend>Tags</legend>
-<div id="edit-tags" class="tag-editor-list" aria-label="Selected tags"></div>
+<dialog id="task-dialog"><header class="dialog-head"><h2 id="edit-heading" data-i18n="Edit task">Edit task</h2><button class="close" aria-label="Close task" data-i18n-aria-label="Close task">×</button></header><form id="edit-form"><label><span data-i18n="Task">Task</span><input id="edit-title" required maxlength="160"></label><label><span data-i18n="Scheduled date">Scheduled date</span><input id="edit-date" type="date"></label>
+<fieldset class="task-tag-editor"><legend data-i18n="Tags">Tags</legend>
+<div id="edit-tags" class="tag-editor-list" aria-label="Selected tags" data-i18n-aria-label="Selected tags"></div>
 <div class="tag-picker">
 <div class="inline">
-<div class="tag-picker-field"><input id="tag-name" role="combobox" aria-expanded="false" aria-controls="known-tags" aria-autocomplete="list" aria-label="Tag name" autocomplete="off" placeholder="Choose or create a tag…" maxlength="32"><button id="toggle-task-tags" class="tag-picker-toggle" type="button" aria-label="Show available tags" tabindex="-1"><span aria-hidden="true">▾</span></button></div>
-<button type="button" id="add-tag">Add tag</button>
+<div class="tag-picker-field"><input id="tag-name" role="combobox" aria-expanded="false" aria-controls="known-tags" aria-autocomplete="list" aria-label="Tag name" autocomplete="off" placeholder="Choose or create a tag…" maxlength="32" data-i18n-aria-label="Tag name" data-i18n-placeholder="Choose or create a tag…"><button id="toggle-task-tags" class="tag-picker-toggle" type="button" aria-label="Show available tags" tabindex="-1" data-i18n-aria-label="Show available tags"><span aria-hidden="true">▾</span></button></div>
+<button type="button" id="add-tag" data-i18n="Add tag">Add tag</button>
 </div>
-<div id="known-tags" class="tag-picker-options" role="listbox" aria-label="Available tags" hidden></div>
+<div id="known-tags" class="tag-picker-options" role="listbox" aria-label="Available tags" hidden data-i18n-aria-label="Available tags"></div>
 </div>
 </fieldset>
-<div class="actions"><button type="button" id="delete-task">Delete task</button><button class="primary">Save</button></div></form></dialog>
+<div class="actions"><button type="button" id="delete-task" data-i18n="Delete task">Delete task</button><button class="primary" data-i18n="Save">Save</button></div></form></dialog>
 <dialog id="tag-dialog">
-<header class="dialog-head"><h2 id="tag-dialog-title">New tag</h2><button class="close" aria-label="Close tag editor">×</button></header>
+<header class="dialog-head"><h2 id="tag-dialog-title" data-i18n="New tag">New tag</h2><button class="close" aria-label="Close tag editor" data-i18n-aria-label="Close tag editor">×</button></header>
 <form id="tag-form">
-<label>Tag name<input id="manage-tag-name" required maxlength="32"></label>
-<fieldset class="task-tag-editor"><legend>Color</legend><div id="tag-palette" class="tag-palette" role="group" aria-label="Tag color"></div></fieldset>
+<label><span data-i18n="Tag name">Tag name</span><input id="manage-tag-name" required maxlength="32"></label>
+<fieldset class="task-tag-editor"><legend data-i18n="Color">Color</legend><div id="tag-palette" class="tag-palette" role="group" aria-label="Tag color" data-i18n-aria-label="Tag color"></div></fieldset>
 <p id="tag-error" role="alert"></p>
-<div class="actions tag-editor-actions"><button type="button" id="delete-tag" class="danger-button" hidden>Delete tag</button><button class="primary">Save tag</button></div>
+<div class="actions tag-editor-actions"><button type="button" id="delete-tag" class="danger-button" hidden data-i18n="Delete tag">Delete tag</button><button class="primary" data-i18n="Save tag">Save tag</button></div>
 </form>
 </dialog>
 <dialog id="delete-tag-dialog" aria-describedby="delete-tag-message">
-<header class="dialog-head"><h2 id="delete-tag-heading">Delete tag?</h2><button class="close" aria-label="Close delete tag dialog">×</button></header>
+<header class="dialog-head"><h2 id="delete-tag-heading" data-i18n="Delete tag?">Delete tag?</h2><button class="close" aria-label="Close delete tag dialog" data-i18n-aria-label="Close delete tag dialog">×</button></header>
 <p id="delete-tag-message" class="delete-message"></p>
-<div class="actions"><button id="cancel-tag-delete" type="button" autofocus>Cancel</button><button id="confirm-tag-delete" type="button" class="danger-button">Delete tag</button></div>
+<div class="actions"><button id="cancel-tag-delete" type="button" autofocus data-i18n="Cancel">Cancel</button><button id="confirm-tag-delete" type="button" class="danger-button" data-i18n="Delete tag">Delete tag</button></div>
 </dialog>
 <dialog id="board-dialog">
-<header class="dialog-head"><h2 id="board-heading">New board</h2><button class="close" aria-label="Close board editor">×</button></header>
+<header class="dialog-head"><h2 id="board-heading" data-i18n="New board">New board</h2><button class="close" aria-label="Close board editor" data-i18n-aria-label="Close board editor">×</button></header>
 <form id="board-form">
-<label>Board name<input id="board-name" required maxlength="60"></label>
+<label><span data-i18n="Board name">Board name</span><input id="board-name" required maxlength="60"></label>
 <p id="board-error" role="alert"></p>
-<div class="actions"><button class="primary">Save board</button></div>
+<div class="actions"><button class="primary" data-i18n="Save board">Save board</button></div>
 </form>
 </dialog>
 <dialog id="board-color-dialog">
-<header class="dialog-head"><h2 id="board-color-heading">Board color</h2><button class="close" aria-label="Close board color">×</button></header>
-<div id="board-color-palette" class="tag-palette" role="group" aria-label="Board color"></div>
+<header class="dialog-head"><h2 id="board-color-heading" data-i18n="Board color">Board color</h2><button class="close" aria-label="Close board color" data-i18n-aria-label="Close board color">×</button></header>
+<div id="board-color-palette" class="tag-palette" role="group" aria-label="Board color" data-i18n-aria-label="Board color"></div>
 </dialog>
 <dialog id="delete-board-dialog">
-<header class="dialog-head"><h2 id="delete-board-heading">Delete board</h2><button class="close" aria-label="Close delete board dialog">×</button></header>
+<header class="dialog-head"><h2 id="delete-board-heading" data-i18n="Delete board">Delete board</h2><button class="close" aria-label="Close delete board dialog" data-i18n-aria-label="Close delete board dialog">×</button></header>
 <form id="delete-board-form">
 <p id="delete-board-message"></p>
-<label id="move-scraps-field" hidden>Move scraps to<select id="move-scraps-to"></select></label>
-<div class="actions"><button id="cancel-board-delete" type="button">Cancel</button><button id="confirm-board-delete" class="danger-button">Delete board</button></div>
+<label id="move-scraps-field" hidden><span data-i18n="Move scraps to">Move scraps to</span><select id="move-scraps-to"></select></label>
+<div class="actions"><button id="cancel-board-delete" type="button" data-i18n="Cancel">Cancel</button><button id="confirm-board-delete" class="danger-button" data-i18n="Delete board">Delete board</button></div>
 </form>
 </dialog>
-<dialog id="scrap-dialog"><header class="dialog-head"><h2 id="scrap-heading">Add scrap</h2><button class="close" aria-label="Close scrap">×</button></header><form id="scrap-form"><label>Board<select id="scrap-board" required></select></label><label>Title<input id="scrap-title" maxlength="100"></label><label>Note<textarea id="scrap-note" rows="4" maxlength="2000"></textarea></label><label>Link<input id="scrap-link" type="url" placeholder="https://"></label><div id="link-preview" aria-live="polite" hidden></div><label>Image<input id="scrap-image" type="file" accept="image/*" aria-describedby="scrap-image-hint"></label><button type="button" id="remove-scrap-image" hidden>Remove image</button><p id="scrap-image-hint" class="hint">Up to 20 MB. Large images are resized for storage.</p><p id="scrap-error" role="alert"></p><div class="actions"><button type="button" id="delete-scrap" hidden>Delete scrap</button><button class="primary">Save scrap</button></div></form></dialog>
+<dialog id="scrap-dialog"><header class="dialog-head"><h2 id="scrap-heading" data-i18n="Add scrap">Add scrap</h2><button class="close" aria-label="Close scrap" data-i18n-aria-label="Close scrap">×</button></header><form id="scrap-form"><label><span data-i18n="Board">Board</span><select id="scrap-board" required></select></label><label><span data-i18n="Title">Title</span><input id="scrap-title" maxlength="100"></label><label><span data-i18n="Note">Note</span><textarea id="scrap-note" rows="4" maxlength="2000"></textarea></label><label><span data-i18n="Link">Link</span><input id="scrap-link" type="url" placeholder="https://"></label><div id="link-preview" aria-live="polite" hidden></div><label><span data-i18n="Image">Image</span><input id="scrap-image" type="file" accept="image/*" aria-describedby="scrap-image-hint"></label><button type="button" id="remove-scrap-image" hidden data-i18n="Remove image">Remove image</button><p id="scrap-image-hint" class="hint" data-i18n="Up to 20 MB. Large images are resized for storage.">Up to 20 MB. Large images are resized for storage.</p><p id="scrap-error" role="alert"></p><div class="actions"><button type="button" id="delete-scrap" hidden data-i18n="Delete scrap">Delete scrap</button><button class="primary" data-i18n="Save scrap">Save scrap</button></div></form></dialog>
 <dialog id="settings-dialog">
-<header class="dialog-head"><h2 id="settings-heading">Settings</h2><button class="close" aria-label="Close settings">×</button></header>
+<header class="dialog-head"><h2 id="settings-heading" data-i18n="Settings">Settings</h2><button class="close" aria-label="Close settings" data-i18n-aria-label="Close settings">×</button></header>
 <form id="settings-form">
-<label>Planner name<input id="settings-name" maxlength="60" placeholder="Study Planner"></label>
+<label><span data-i18n="Language">Language</span><select id="settings-language" aria-describedby="settings-language-hint"><option value="en" lang="en">English</option><option value="ko" lang="ko">한국어</option></select></label>
+<p id="settings-language-hint" class="hint" role="status" data-i18n="Save settings to keep this language." hidden>Save settings to keep this language.</p>
+<label><span data-i18n="Planner name">Planner name</span><input id="settings-name" maxlength="60" placeholder="Study Planner" data-i18n-placeholder="Study Planner"></label>
 <fieldset class="planner-icon-settings">
-<legend>Planner icon</legend>
-<label>Emoji<input id="settings-emoji" maxlength="32" placeholder="📚"></label>
-<div class="emoji-options" role="group" aria-label="Suggested emoji">
-<button type="button" data-emoji="📚" aria-label="Books">📚</button>
-<button type="button" data-emoji="🪴" data-icon-theme="forest" aria-label="Potted plant">🪴</button>
-<button type="button" data-emoji="🌊" data-icon-theme="midnight" aria-label="Blue wave">🌊</button>
-<button type="button" data-emoji="🔮" data-icon-theme="plum" aria-label="Purple crystal ball">🔮</button>
-<button type="button" data-emoji="🎀" data-icon-theme="rose" aria-label="Pink ribbon">🎀</button>
-<button type="button" data-emoji="🐈‍⬛" data-icon-theme="graphite" aria-label="Black cat">🐈‍⬛</button>
-<button type="button" data-emoji="☕️" aria-label="Coffee">☕️</button>
-<button type="button" data-emoji="✨" aria-label="Sparkles">✨</button>
+<legend data-i18n="Planner icon">Planner icon</legend>
+<label><span data-i18n="Emoji">Emoji</span><input id="settings-emoji" maxlength="32" placeholder="📚"></label>
+<div class="emoji-options" role="group" aria-label="Suggested emoji" data-i18n-aria-label="Suggested emoji">
+<button type="button" data-emoji="📚" aria-label="Books" data-i18n-aria-label="Books">📚</button>
+<button type="button" data-emoji="🪴" data-icon-theme="forest" aria-label="Potted plant" data-i18n-aria-label="Potted plant">🪴</button>
+<button type="button" data-emoji="🌊" data-icon-theme="midnight" aria-label="Blue wave" data-i18n-aria-label="Blue wave">🌊</button>
+<button type="button" data-emoji="🔮" data-icon-theme="plum" aria-label="Purple crystal ball" data-i18n-aria-label="Purple crystal ball">🔮</button>
+<button type="button" data-emoji="🎀" data-icon-theme="rose" aria-label="Pink ribbon" data-i18n-aria-label="Pink ribbon">🎀</button>
+<button type="button" data-emoji="🐈‍⬛" data-icon-theme="graphite" aria-label="Black cat" data-i18n-aria-label="Black cat">🐈‍⬛</button>
+<button type="button" data-emoji="☕️" aria-label="Coffee" data-i18n-aria-label="Coffee">☕️</button>
+<button type="button" data-emoji="✨" aria-label="Sparkles" data-i18n-aria-label="Sparkles">✨</button>
 </div>
-<label>Or upload a photo<input id="settings-photo" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label>
-<button type="button" id="remove-settings-photo" hidden>Remove photo</button>
-<p id="settings-photo-hint" class="hint">Choose an image up to 20 MB.</p>
+<label><span data-i18n="Or upload a photo">Or upload a photo</span><input id="settings-photo" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label>
+<button type="button" id="remove-settings-photo" hidden data-i18n="Remove photo">Remove photo</button>
+<p id="settings-photo-hint" class="hint" data-i18n="Choose an image up to 20 MB.">Choose an image up to 20 MB.</p>
 </fieldset>
 <p id="settings-error" role="alert"></p>
-<fieldset class="appearance"><legend>Appearance</legend>
+<fieldset class="appearance"><legend data-i18n="Appearance">Appearance</legend>
 <div class="appearance-options">
-<label><input type="radio" name="appearance" value="light"> Light</label>
-<label><input type="radio" name="appearance" value="dark"> Dark</label>
-<label><input type="radio" name="appearance" value="system"> System</label>
+<label><input type="radio" name="appearance" value="light"> <span data-i18n="Light">Light</span></label>
+<label><input type="radio" name="appearance" value="dark"> <span data-i18n="Dark">Dark</span></label>
+<label><input type="radio" name="appearance" value="system"> <span data-i18n="System">System</span></label>
 </div></fieldset>
-<label>Theme<select id="settings-theme">
-<option value="graphite">Gray</option>
-<option value="midnight">Blue</option>
-<option value="forest">Green</option>
-<option value="plum">Purple</option>
-<option value="rose">Pink</option>
+<label><span data-i18n="Theme">Theme</span><select id="settings-theme">
+<option value="graphite" data-i18n="Gray">Gray</option>
+<option value="midnight" data-i18n="Blue">Blue</option>
+<option value="forest" data-i18n="Green">Green</option>
+<option value="plum" data-i18n="Purple">Purple</option>
+<option value="rose" data-i18n="Pink">Pink</option>
 </select></label>
 <div id="theme-swatches" aria-hidden="true"><span></span><span></span><span></span></div>
-<div class="actions"><button class="primary">Save settings</button></div>
+<div class="actions"><button class="primary" data-i18n="Save settings">Save settings</button></div>
 </form>
-<nav class="settings-links" aria-label="More settings">
-<button id="open-ical-import" type="button">Import calendar</button>
-<button id="open-backup" type="button">Back up and restore</button>
-<button id="open-help" type="button">Help</button>
-<button id="open-history" type="button">Update history</button>
-<button id="open-credits" type="button" aria-haspopup="dialog">Credits</button>
+<nav class="settings-links" aria-label="More settings" data-i18n-aria-label="More settings">
+<button id="open-ical-import" type="button" data-i18n="Import calendar">Import calendar</button>
+<button id="open-backup" type="button" data-i18n="Back up and restore">Back up and restore</button>
+<button id="open-help" type="button" data-i18n="Help">Help</button>
+<button id="open-history" type="button" data-i18n="Update history">Update history</button>
+<button id="open-credits" type="button" aria-haspopup="dialog" data-i18n="Credits">Credits</button>
 </nav>
 </dialog>
 <dialog id="credits-dialog">
-<header class="dialog-head"><h2 id="credits-heading">Credits</h2><button class="close" aria-label="Close credits">×</button></header>
+<header class="dialog-head"><h2 id="credits-heading" data-i18n="Credits">Credits</h2><button class="close" aria-label="Close credits" data-i18n-aria-label="Close credits">×</button></header>
 <div class="settings-credits">
-<p>2026 ni1nil0. All right Reserved.</p>
-<p>This page is vibe-coded with Codex.</p>
-<h3>Special Thanks to</h3>
+<p lang="en">2026 ni1nil0. All rights reserved.</p>
+<p data-i18n="This page is vibe-coded with Codex.">This page is vibe-coded with Codex.</p>
+<h3 data-i18n="Special Thanks to">Special Thanks to</h3>
 <ul><li>Minsol</li></ul>
 </div>
 </dialog>
 <dialog id="ical-dialog">
-<header class="dialog-head"><h2 id="ical-heading">Import calendar</h2><button class="close" aria-label="Close calendar import">×</button></header>
+<header class="dialog-head"><h2 id="ical-heading" data-i18n="Import calendar">Import calendar</h2><button class="close" aria-label="Close calendar import" data-i18n-aria-label="Close calendar import">×</button></header>
 <form id="ical-form">
-<label>Calendar file<input id="ical-file" type="file" accept=".ics,.csv,text/calendar,text/csv" required></label>
-<p class="hint">Use an iCalendar (.ics) file or a CSV with Subject and Start Date columns. Repeating iCalendar events are skipped.</p>
+<label><span data-i18n="Calendar file">Calendar file</span><input id="ical-file" type="file" accept=".ics,.csv,text/calendar,text/csv" required></label>
+<p class="hint" data-i18n="Use an iCalendar (.ics) file or a CSV with Subject and Start Date columns. Repeating iCalendar events are skipped.">Use an iCalendar (.ics) file or a CSV with Subject and Start Date columns. Repeating iCalendar events are skipped.</p>
 <p id="ical-result" role="status"></p>
-<div class="actions"><button id="import-ical" class="primary">Import events</button></div>
+<div class="actions"><button id="import-ical" class="primary" data-i18n="Import events">Import events</button></div>
 </form>
 </dialog>
 <dialog id="recap-dialog">
-<header class="dialog-head"><h2 id="recap-heading">Monthly recap</h2><button class="close" aria-label="Close monthly recap">×</button></header>
+<header class="dialog-head"><h2 id="recap-heading" data-i18n="Monthly recap">Monthly recap</h2><button class="close" aria-label="Close monthly recap" data-i18n-aria-label="Close monthly recap">×</button></header>
 <div class="receipt-preview"><canvas id="monthly-receipt" role="img"></canvas></div>
-<div class="actions"><a class="receipt-download" id="download-receipt" download>Save PNG</a></div>
+<div class="actions"><a class="receipt-download" id="download-receipt" download data-i18n="Save PNG">Save PNG</a></div>
 </dialog>
 <dialog id="backup-dialog">
-<header class="dialog-head"><h2 id="backup-heading">Back up and restore</h2><button class="close" aria-label="Close backup settings">×</button></header>
-<p class="hint">Your planner saves in this browser. Download a backup to keep a copy or move it to another device.</p>
-<button id="export-backup" type="button" class="primary">Download backup</button>
+<header class="dialog-head"><h2 id="backup-heading" data-i18n="Back up and restore">Back up and restore</h2><button class="close" aria-label="Close backup settings" data-i18n-aria-label="Close backup settings">×</button></header>
+<p class="hint" data-i18n="Your planner saves in this browser. Download a backup to keep a copy or move it to another device.">Your planner saves in this browser. Download a backup to keep a copy or move it to another device.</p>
+<button id="export-backup" type="button" class="primary" data-i18n="Download backup">Download backup</button>
 <form id="restore-form">
-<label>Restore a backup<input id="backup-file" type="file" accept=".json,application/json" required></label>
-<p class="hint">Restoring replaces this browser’s planner with the selected backup.</p>
-<div class="actions"><button id="restore-backup" type="submit" class="danger-button">Restore backup</button></div>
+<label><span data-i18n="Restore a backup">Restore a backup</span><input id="backup-file" type="file" accept=".json,application/json" required></label>
+<p class="hint" data-i18n="Restoring replaces this browser’s planner with the selected backup.">Restoring replaces this browser’s planner with the selected backup.</p>
+<div class="actions"><button id="restore-backup" type="submit" class="danger-button" data-i18n="Restore backup">Restore backup</button></div>
 </form>
 <p id="backup-result" role="status"></p>
 </dialog>
 <dialog id="help-dialog">
-<header class="dialog-head"><h2 id="help-heading">Help</h2><button class="close" aria-label="Close help">×</button></header>
+<header class="dialog-head"><h2 id="help-heading" data-i18n="Help">Help</h2><button class="close" aria-label="Close help" data-i18n-aria-label="Close help">×</button></header>
 <section class="help-content">
-<h3>Planner</h3>
-<p>Select a date to add a task or event. Open Calendar filters to control what appears in the month or manage your tags.</p>
-<h3>Boards and scraps</h3>
-<p>A board is a collection. A scrap is one link, note, or image saved to a board. Use All boards to browse your collections. Open Scrapbook on a board to flip through its scraps.</p>
-<h3>Your data</h3>
-<p>Changes are saved in this browser. Use Back up and restore to make a copy or take your planner to another device.</p>
+<h3 data-i18n="Planner">Planner</h3>
+<p data-i18n="Select a date to add a task or event. Open Calendar filters to control what appears in the month or manage your tags.">Select a date to add a task or event. Open Calendar filters to control what appears in the month or manage your tags.</p>
+<h3 data-i18n="Boards and scraps">Boards and scraps</h3>
+<p data-i18n="A board is a collection. A scrap is one link, note, or image saved to a board. Use All boards to browse your collections. Open Scrapbook on a board to flip through its scraps.">A board is a collection. A scrap is one link, note, or image saved to a board. Use All boards to browse your collections. Open Scrapbook on a board to flip through its scraps.</p>
+<h3 data-i18n="Your data">Your data</h3>
+<p data-i18n="Changes are saved in this browser. Use Back up and restore to make a copy or take your planner to another device.">Changes are saved in this browser. Use Back up and restore to make a copy or take your planner to another device.</p>
 </section>
 </dialog>
 <dialog id="history-dialog">
-<header class="dialog-head"><h2 id="history-heading">Update History</h2><button class="close" aria-label="Close update history">×</button></header>
-<ol id="history-list" aria-label="Version history" tabindex="0"></ol>
+<header class="dialog-head"><h2 id="history-heading" data-i18n="Update History">Update History</h2><button class="close" aria-label="Close update history" data-i18n-aria-label="Close update history">×</button></header>
+<ol id="history-list" aria-label="Version history" tabindex="0" data-i18n-aria-label="Version history"></ol>
 </dialog>
 <div id="status" role="status"></div>
 </body>

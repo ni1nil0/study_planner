@@ -317,6 +317,7 @@ button:disabled{cursor:default;opacity:.5}
 .filter-actions button{font-size:.8rem}
 .settings-links{margin-top:1rem;padding-top:.75rem;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
 .settings-links button{padding:.4rem .6rem;border:1px solid var(--line)}
+#settings-language-hint{margin:-.55rem 0 .75rem}
 .settings-credits{font-size:.875rem;line-height:1.6;color:var(--muted)}
 .settings-credits h3{margin:.75rem 0 .2rem;color:var(--text);font-size:inherit}
 .settings-credits ul{margin:0;padding:0;list-style:none}
