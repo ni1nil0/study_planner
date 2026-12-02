@@ -271,12 +271,17 @@ function createPlannerCloud({ connect, onChange, onPlanner, readPlanner, emptyPl
     } else notify();
   }
 
-  async function flush(current = account) {
-    if (!current?.ready || !current.pending || current.writing || current.loading
+  function flush(current = account) {
+    if (current?.writing) return current.writing;
+    if (!current?.ready || !current.pending || current.loading
         || current.status === 'conflict' || current.endingSession) return;
-    current.writing = true;
     current.status = 'saving';
+    current.writing = Promise.resolve().then(() => writePending(current));
     notify();
+    return current.writing;
+  }
+
+  async function writePending(current) {
     try {
       while (account === current && current.pending) {
         // Retry the same snapshot and revision after a failed response before sending newer edits.
@@ -302,6 +307,16 @@ function createPlannerCloud({ connect, onChange, onPlanner, readPlanner, emptyPl
 
   return {
     state,
+    async saveBeforeSharing(userId) {
+      const current = account;
+      if (!current || current.user.id !== userId || current.endingSession) return 'sign-in';
+      if (!current.ready || current.loading) return 'not-ready';
+      await flush(current);
+      if (account !== current || current.endingSession) return 'sign-in';
+      if (current.status === 'conflict') return 'conflict';
+      if (current.pending) return 'save-error';
+      return 'saved';
+    },
     async scrapbookLink(boardId, action = 'read', showProfile) {
       if (!account || account.endingSession) throw new Error('Sign in required');
       return remote.scrapbookLink(account.user.id, boardId, action, showProfile);

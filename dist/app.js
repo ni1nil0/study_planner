@@ -2,6 +2,7 @@ const byId = (id) => document.getElementById(id);
 const storageKey = localPagesPreview ? 'study-planner-pages-preview-v1' : 'study-planner-v1';
 const previewMode = document.documentElement.dataset.linkPreviews || 'local';
 const defaultBoard = { id: 'general', name: 'General' };
+const defaultPlannerEmoji = '📚';
 const defaultSettings = { name: 'Study Planner', language: 'system', theme: 'graphite', appearance: 'dark', iconType: 'default', iconValue: '' };
 
 function emptyPlanner() {
@@ -791,7 +792,12 @@ byId('reset-tag-filter').onclick = () => {
 
 const completedTasks = byId('completed-tasks');
 
-function renderCompletedTasks(tasks = data.tasks.filter((task) => task.done && matchesTagFilter(task))) {
+function sidebarMonthTasks() {
+  const prefix = keyFor(month).slice(0, 7) + '-';
+  return data.tasks.filter(({ date }) => !date || (typeof date === 'string' && date.startsWith(prefix)));
+}
+
+function renderCompletedTasks(tasks = sidebarMonthTasks().filter((task) => task.done && matchesTagFilter(task))) {
   completedTasks.hidden = !tasks.length;
   if (!tasks.length) completedTasks.open = false;
   byId('completed-task-count').textContent = tasks.length;
@@ -801,25 +807,24 @@ function renderCompletedTasks(tasks = data.tasks.filter((task) => task.done && m
 completedTasks.addEventListener('toggle', () => renderCompletedTasks());
 
 function renderTasks() {
-  const tasks = byId('tasks');
-  tasks.replaceChildren();
-  const visible = data.tasks.filter(matchesTagFilter);
+  const monthTasks = sidebarMonthTasks();
+  const visible = monthTasks.filter(matchesTagFilter);
   const active = visible.filter((task) => !task.done);
-  byId('task-count').textContent = active.length;
-  renderCompletedTasks(visible.filter((task) => task.done));
-  if (!active.length) {
-    const message = data.tasks.some((task) => !task.done) ? tr('No matching open tasks.') : tr('No open tasks.');
-    tasks.append(element('p', 'empty', message));
-    return;
-  }
   const unscheduled = active.filter((task) => !task.date);
   const scheduled = active.filter((task) => task.date).sort((a, b) => a.date.localeCompare(b.date));
-  for (const [label, group] of [
-    [tr('Unscheduled'), unscheduled],
-    [tr('Scheduled'), scheduled],
-  ]) {
-    if (group.length) tasks.append(element('h3', 'group', label), ...group.map((task) => taskRow(task, true)));
+  byId('task-count').textContent = active.length;
+  byId('scheduled-tasks').hidden = !scheduled.length;
+  byId('scheduled-task-count').textContent = scheduled.length;
+  byId('scheduled-task-list').replaceChildren(...scheduled.map((task) => taskRow(task, true)));
+  renderCompletedTasks(visible.filter((task) => task.done));
+  const unscheduledList = byId('unscheduled-task-list');
+  if (!active.length) {
+    const message = monthTasks.some((task) => !task.done) ? tr('No matching open tasks.') : tr('No open tasks.');
+    unscheduledList.replaceChildren(element('p', 'empty', message));
+    return;
   }
+  unscheduledList.replaceChildren(...(unscheduled.length
+    ? [element('h3', 'group', tr('Unscheduled')), ...unscheduled.map((task) => taskRow(task, true))] : []));
 }
 
 function scrapLabel(scrap) {
@@ -1807,6 +1812,7 @@ const themeSwatches = byId('theme-swatches');
 const appearance = byId('settings-form').elements.namedItem('appearance');
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
 const settingsEmoji = byId('settings-emoji');
+const settingsEmojiOptions = document.querySelectorAll('[data-emoji]');
 const settingsPhoto = byId('settings-photo');
 let settingsSession = 0;
 let settingsPhotoRemoved = false;
@@ -1846,13 +1852,26 @@ async function storeImage(file, maxDimension, maxBytes) {
   }
 }
 
-function updateSettingsPhotoControls() {
-  const hasSavedPhoto = data.settings.iconType === 'photo' && !settingsPhotoRemoved;
+function settingsIconDraft() {
+  const savedPhoto = data.settings.iconType === 'photo' && !settingsPhotoRemoved
+    ? safeRasterImage(data.settings.iconValue) : '';
+  if (settingsPhoto.files.length || savedPhoto) return { iconType: 'photo', iconValue: savedPhoto };
+  const emoji = settingsEmoji.value.trim();
+  return { iconType: emoji ? 'emoji' : 'default', iconValue: emoji };
+}
+
+function updateSettingsIconControls() {
+  const { iconType, iconValue } = settingsIconDraft();
   const hasNewPhoto = settingsPhoto.files.length > 0;
-  byId('remove-settings-photo').hidden = !hasSavedPhoto && !hasNewPhoto;
+  const usingPhoto = iconType === 'photo';
+  byId('remove-settings-photo').hidden = !usingPhoto;
   byId('settings-photo-hint').textContent = hasNewPhoto
     ? tr('This photo will become your icon when you save.')
-    : hasSavedPhoto ? tr('Currently using your uploaded photo. Choose an emoji to switch back.') : tr('Up to 20 MB.');
+    : usingPhoto ? tr('Currently using your uploaded photo. Choose an emoji to switch back.') : tr('Up to 20 MB.');
+  const selectedEmoji = usingPhoto ? '' : iconValue || defaultPlannerEmoji;
+  for (const button of settingsEmojiOptions) {
+    button.setAttribute('aria-pressed', String(button.dataset.emoji === selectedEmoji));
+  }
 }
 
 function appearanceMode(value) {
@@ -1863,9 +1882,6 @@ function appearanceMode(value) {
 function renderSwatches() {
   themeSwatches.dataset.theme = settingsTheme.value;
   themeSwatches.dataset.mode = appearanceMode(appearance.value);
-  for (const button of document.querySelectorAll('[data-icon-theme]')) {
-    button.classList.toggle('matches-theme', button.dataset.iconTheme === settingsTheme.value);
-  }
 }
 
 function savedPlannerLanguage() {
@@ -1886,7 +1902,7 @@ function renderSettings() {
   byId('planner-name').textContent = document.title;
   const icon = byId('planner-icon');
   const { iconType, iconValue } = data.settings;
-  icon.textContent = iconType === 'emoji' ? iconValue : '📚';
+  icon.textContent = iconType === 'emoji' ? iconValue : defaultPlannerEmoji;
   const iconImage = iconType === 'photo' && safeRasterImage(iconValue);
   if (iconImage) {
     const photo = element('img', 'planner-icon-photo');
@@ -1909,12 +1925,12 @@ byId('open-settings').onclick = () => {
   renderSwatches();
   settingsDialog.showModal();
   if (plannerLanguage !== resolvePlannerLanguage(settingsLanguage.value)) render();
-  updateSettingsPhotoControls();
+  updateSettingsIconControls();
 };
 settingsLanguage.addEventListener('change', () => {
   if (!settingsDialog.open) return;
   render();
-  updateSettingsPhotoControls();
+  updateSettingsIconControls();
 });
 settingsDialog.addEventListener('close', () => {
   if (!settingsDialog.open) {
@@ -1927,20 +1943,21 @@ window.addEventListener('languagechange', () => {
   if (preference === 'system') render();
 });
 byId('settings-form').addEventListener('change', renderSwatches);
-settingsPhoto.onchange = updateSettingsPhotoControls;
+settingsPhoto.onchange = updateSettingsIconControls;
 settingsEmoji.oninput = () => {
-  if (!settingsEmoji.value.trim()) return;
-  settingsPhoto.value = '';
-  settingsPhotoRemoved = true;
-  updateSettingsPhotoControls();
+  if (settingsEmoji.value.trim()) {
+    settingsPhoto.value = '';
+    settingsPhotoRemoved = true;
+  }
+  updateSettingsIconControls();
 };
 byId('remove-settings-photo').onclick = () => {
   byId('settings-photo').value = '';
   settingsPhotoRemoved = true;
-  updateSettingsPhotoControls();
+  updateSettingsIconControls();
   settingsEmoji.focus();
 };
-document.querySelectorAll('[data-emoji]').forEach((button) => {
+settingsEmojiOptions.forEach((button) => {
   button.onclick = () => {
     settingsEmoji.value = button.dataset.emoji;
     settingsEmoji.oninput();
@@ -1957,34 +1974,25 @@ byId('settings-form').onsubmit = async (event) => {
   error.textContent = '';
   const name = byId('settings-name').value.trim() || defaultSettings.name;
   const file = settingsPhoto.files[0];
-  const usePhoto = file || (data.settings.iconType === 'photo' && !settingsPhotoRemoved);
-  const iconType = usePhoto ? 'photo' : settingsEmoji.value.trim() ? 'emoji' : 'default';
-  const settings = { name, language: settingsLanguage.value, theme: settingsTheme.value, appearance: appearance.value, iconType, iconValue: '' };
-  if (iconType === 'emoji') {
-    const emoji = byId('settings-emoji').value.trim();
-    if (!/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(emoji)) {
-      error.textContent = tr('Choose or enter an emoji.');
+  const icon = settingsIconDraft();
+  const settings = { name, language: settingsLanguage.value, theme: settingsTheme.value, appearance: appearance.value, ...icon };
+  if (icon.iconType === 'emoji' && !/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(icon.iconValue)) {
+    error.textContent = tr('Choose or enter an emoji.');
+    return;
+  }
+  if (file) {
+    if (!/^image\/(png|jpeg|webp|gif|avif)$/.test(file.type) || file.size > maxImageBytes) {
+      error.textContent = tr('Choose a PNG, JPEG, WebP, GIF, or AVIF image up to 20 MB.');
       return;
     }
-    settings.iconValue = emoji;
-  }
-  if (iconType === 'photo') {
-    if (file) {
-      if (!/^image\/(png|jpeg|webp|gif|avif)$/.test(file.type) || file.size > maxImageBytes) {
-        error.textContent = tr('Choose a PNG, JPEG, WebP, GIF, or AVIF image up to 20 MB.');
-        return;
-      }
-      try {
-        settings.iconValue = await storeImage(file, 256, 128 * 1024);
-      } catch {
-        if (settingsDialog.open && session === settingsSession) error.textContent = tr('Could not read that photo.');
-        return;
-      }
-      if (!settingsDialog.open || session !== settingsSession || settingsPhoto.files[0] !== file
-          || settingsLanguage.value !== settings.language) return;
-    } else {
-      settings.iconValue = data.settings.iconValue;
+    try {
+      settings.iconValue = await storeImage(file, 256, 128 * 1024);
+    } catch {
+      if (settingsDialog.open && session === settingsSession) error.textContent = tr('Could not read that photo.');
+      return;
     }
+    if (!settingsDialog.open || session !== settingsSession || settingsPhoto.files[0] !== file
+        || settingsLanguage.value !== settings.language) return;
   }
   if (save({ ...data, settings })) settingsDialog.close();
   else error.textContent = plannerSaveError('Could not save your settings. Try a smaller photo.');
@@ -2293,7 +2301,6 @@ byId('open-ical-import').onclick = () => {
   importSession++;
   icalFile.value = '';
   icalResult.textContent = '';
-  byId('settings-dialog').close();
   icalDialog.showModal();
 };
 
@@ -2526,12 +2533,20 @@ byId('new-scrap').onclick = () => {
   closeCreateMenu(true);
   openScrap();
 };
-byId('today').onclick = () => { month = new Date(); renderCalendar(); renderTagView(); };
+function renderSelectedMonth() {
+  renderCalendar();
+  renderTasks();
+  renderTagView();
+}
+
+byId('today').onclick = () => {
+  month = new Date();
+  renderSelectedMonth();
+};
 for (const [id, step] of [['previous', -1], ['next', 1], ['tags-previous', -1], ['tags-next', 1]]) {
   byId(id).onclick = () => {
     month = new Date(month.getFullYear(), month.getMonth() + step, 1);
-    renderCalendar();
-    renderTagView();
+    renderSelectedMonth();
   };
 }
 function scrapFields() {

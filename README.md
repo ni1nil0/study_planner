@@ -116,6 +116,14 @@ The planner displays a short-break dialog for preview limits and readable Supaba
 <!-- BEGIN UPDATE HISTORY -->
 ## Update history
 
+### v4.4
+
+- Import calendars from below the calendar grid. Collapse scheduled tasks and see only dated tasks for the month you’re viewing.
+- Share a scrapbook as soon as its pending edits finish syncing. The link dialog points to Account when saving needs attention.
+- Refresh the Pink theme with strawberry-milk colors in Light mode and softer pink accents in Dark mode.
+- Keep the planner icon when changing themes, and highlight the selected emoji in Settings.
+- Explain where planner records are saved in Help and add a direct support email to the Privacy Policy.
+
 ### v4.3
 
 - Share a scrapbook through a read-only link. Choose whether to show your profile on each link, and open friends’ scrapbooks from the link button.
@@ -129,12 +137,12 @@ The planner displays a short-break dialog for preview limits and readable Supaba
 ### v4.1
 
 - Follow the system language by default, opening in Korean for Korean browser preferences and in English otherwise.
-- Fix Pinterest previews for share links that go through Pinterest’s short-link redirect.
+- Fixed Pinterest previews for share links that previously failed to load.
 
 ### v4.0
 
 - Open your planner and moodboards on another device with Google sign-in. Set a profile name and photo, and add a short bio or status in a speech bubble.
-- Load previews and suggested titles for public Pinterest pins in the hosted moodboard, including regional and pin.it links.
+- Load Pinterest previews and suggested titles on the hosted moodboard when signed in.
 - Pause account requests or automatic previews when the service reaches a usage limit, and show when to try again.
 - Read the Privacy Policy in English or Korean from the planner or the Account window.
 
@@ -249,13 +257,9 @@ The planner displays a short-break dialog for preview limits and readable Supaba
 
 - Protected unsaved scraps from accidental dismissal, added links between scraps and dates, and introduced planner name and theme settings.
 
-### v1.9
-
-- Added preview support for Pinterest links from kr.pinterest.com.
-
 ### v1.8
 
-- Added previews for public Pinterest pins, including pin.it share links.
+- Added public Pinterest previews to the Python edition, including regional links and pin.it share links.
 
 ### v1.7
 
@@ -263,7 +267,7 @@ The planner displays a short-break dialog for preview limits and readable Supaba
 
 ### v1.6
 
-- Added link previews for Behance projects.
+- Added a Behance metadata lookup to the Python edition for projects that return preview data. On the hosted site, you can save Behance links with an uploaded image.
 
 ### v1.5
 

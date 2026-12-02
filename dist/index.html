@@ -27,7 +27,7 @@
 <body>
 <div class="app-window">
 <header class="top">
-<div class="titlebar"><span class="window-lights" aria-hidden="true"><i></i><i></i><i></i></span><div class="brand"><span id="planner-icon" class="mark" aria-hidden="true">▦</span><span id="planner-name">Study Planner</span></div></div>
+<div class="titlebar"><span class="window-lights" aria-hidden="true"><i></i><i></i><i></i></span><div class="brand"><span id="planner-icon" class="mark" aria-hidden="true">📚</span><span id="planner-name">Study Planner</span></div></div>
 <nav aria-label="Views" data-i18n-aria-label="Views"><button id="planner-tab" aria-pressed="true" data-i18n="Planner">Planner</button><button id="board-tab" aria-pressed="false" data-i18n="Moodboard">Moodboard</button></nav>
 <div class="header-actions">
 <button id="open-account" type="button" aria-haspopup="dialog" aria-controls="account-dialog" aria-label="Account" title="Account" hidden data-i18n-aria-label="Account" data-i18n-title="Account"><span class="header-icon account-icon" aria-hidden="true"></span></button>
@@ -58,13 +58,20 @@
 </div>
 <div class="weekdays" aria-hidden="true"><span data-i18n="Sun">Sun</span><span data-i18n="Mon">Mon</span><span data-i18n="Tue">Tue</span><span data-i18n="Wed">Wed</span><span data-i18n="Thu">Thu</span><span data-i18n="Fri">Fri</span><span data-i18n="Sat">Sat</span></div>
 <div id="days" class="days"></div>
+<div class="calendar-footer"><button id="open-ical-import" type="button" aria-haspopup="dialog" aria-controls="ical-dialog" data-i18n="Import calendar">Import calendar</button></div>
 </section>
 <aside class="panel" aria-labelledby="tasks-title">
 <h2 id="tasks-title"><span data-i18n="Tasks">Tasks</span> <span id="task-count" class="task-count" title="Incomplete tasks" data-i18n-title="Incomplete tasks"></span></h2>
 <form id="task-form" class="inline"><input id="task-input" aria-label="New task" placeholder="Add a task…" maxlength="160" required data-i18n-aria-label="New task" data-i18n-placeholder="Add a task…"><button aria-label="Add task" data-i18n-aria-label="Add task">+</button></form>
 <p class="hint" data-i18n="Drag a task onto a date, or open it to schedule.">Drag a task onto a date, or open it to schedule.</p>
-<div id="tasks"></div>
-<details id="completed-tasks" class="completed-tasks" hidden>
+<div id="tasks">
+<div id="unscheduled-task-list"></div>
+<details id="scheduled-tasks" class="sidebar-task-group" open hidden>
+<summary><span data-i18n="Scheduled">Scheduled</span> <span id="scheduled-task-count" class="task-count"></span></summary>
+<div id="scheduled-task-list"></div>
+</details>
+</div>
+<details id="completed-tasks" class="sidebar-task-group" hidden>
 <summary><span data-i18n="Completed">Completed</span> <span id="completed-task-count" class="task-count"></span></summary>
 <div id="completed-task-list" class="completed-task-list"></div>
 </details>
@@ -244,6 +251,7 @@
 <p class="hint" data-i18n="Anyone with the link can see the scraps, images, and notes on this board. Changes to the board will appear on the shared link.">Anyone with the link can see the scraps, images, and notes on this board. Changes to the board will appear on the shared link.</p>
 <button id="scrapbook-share-account" type="button" hidden data-i18n="Sign in to share">Sign in to share</button>
 <button id="create-scrapbook-link" class="primary" type="button" hidden data-i18n="Create share link">Create share link</button>
+<button id="scrapbook-share-sync" type="button" hidden data-i18n="Open Account">Open Account</button>
 <div id="scrapbook-link-actions" hidden>
 <label><span data-i18n="Share link">Share link</span><input id="scrapbook-link-output" type="url" readonly></label>
 <label class="scrapbook-profile-option"><input id="scrapbook-share-profile" type="checkbox" aria-describedby="scrapbook-share-profile-hint"><span data-i18n="Share my profile on this link">Share my profile on this link</span></label>
@@ -285,14 +293,14 @@
 <legend data-i18n="Planner icon">Planner icon</legend>
 <label><span data-i18n="Emoji">Emoji</span><input id="settings-emoji" maxlength="32" placeholder="📚"></label>
 <div class="emoji-options" role="group" aria-label="Suggested emoji" data-i18n-aria-label="Suggested emoji">
-<button type="button" data-emoji="📚" aria-label="Books" data-i18n-aria-label="Books">📚</button>
-<button type="button" data-emoji="🪴" data-icon-theme="forest" aria-label="Potted plant" data-i18n-aria-label="Potted plant">🪴</button>
-<button type="button" data-emoji="🌊" data-icon-theme="midnight" aria-label="Blue wave" data-i18n-aria-label="Blue wave">🌊</button>
-<button type="button" data-emoji="🔮" data-icon-theme="plum" aria-label="Purple crystal ball" data-i18n-aria-label="Purple crystal ball">🔮</button>
-<button type="button" data-emoji="🎀" data-icon-theme="rose" aria-label="Pink ribbon" data-i18n-aria-label="Pink ribbon">🎀</button>
-<button type="button" data-emoji="🐈‍⬛" data-icon-theme="graphite" aria-label="Black cat" data-i18n-aria-label="Black cat">🐈‍⬛</button>
-<button type="button" data-emoji="☕️" aria-label="Coffee" data-i18n-aria-label="Coffee">☕️</button>
-<button type="button" data-emoji="✨" aria-label="Sparkles" data-i18n-aria-label="Sparkles">✨</button>
+<button type="button" data-emoji="📚" aria-pressed="true" aria-label="Books" data-i18n-aria-label="Books">📚</button>
+<button type="button" data-emoji="🪴" aria-pressed="false" aria-label="Potted plant" data-i18n-aria-label="Potted plant">🪴</button>
+<button type="button" data-emoji="🌊" aria-pressed="false" aria-label="Blue wave" data-i18n-aria-label="Blue wave">🌊</button>
+<button type="button" data-emoji="🔮" aria-pressed="false" aria-label="Purple crystal ball" data-i18n-aria-label="Purple crystal ball">🔮</button>
+<button type="button" data-emoji="🎀" aria-pressed="false" aria-label="Pink ribbon" data-i18n-aria-label="Pink ribbon">🎀</button>
+<button type="button" data-emoji="🐈‍⬛" aria-pressed="false" aria-label="Black cat" data-i18n-aria-label="Black cat">🐈‍⬛</button>
+<button type="button" data-emoji="☕️" aria-pressed="false" aria-label="Coffee" data-i18n-aria-label="Coffee">☕️</button>
+<button type="button" data-emoji="✨" aria-pressed="false" aria-label="Sparkles" data-i18n-aria-label="Sparkles">✨</button>
 </div>
 <label><span data-i18n="Or upload a photo">Or upload a photo</span><input id="settings-photo" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label>
 <button type="button" id="remove-settings-photo" hidden data-i18n="Remove photo">Remove photo</button>
@@ -316,7 +324,6 @@
 <div class="actions"><button class="primary" data-i18n="Save settings">Save settings</button></div>
 </form>
 <nav class="settings-links" aria-label="More settings" data-i18n-aria-label="More settings">
-<button id="open-ical-import" type="button" data-i18n="Import calendar">Import calendar</button>
 <button id="open-backup" type="button" data-i18n="Back up and restore">Back up and restore</button>
 <button id="open-help" type="button" data-i18n="Help">Help</button>
 <button id="open-history" type="button" data-i18n="Update history">Update history</button>
@@ -426,7 +433,8 @@
 <h3 data-i18n="Boards and scraps">Boards and scraps</h3>
 <p data-i18n="A board is a collection. A scrap is one link, note, or image saved to a board. Use All boards to browse your collections. Open Scrapbook on a board to flip through its scraps.">A board is a collection. A scrap is one link, note, or image saved to a board. Use All boards to browse your collections. Open Scrapbook on a board to flip through its scraps.</p>
 <h3 data-i18n="Your data">Your data</h3>
-<p data-i18n="Changes are saved in this browser. Use Back up and restore to make a copy or take your planner to another device.">Changes are saved in this browser. Use Back up and restore to make a copy or take your planner to another device.</p>
+<p data-i18n="When you sign in, your planner and moodboards are saved to your account on the server. Sign in with the same account to open them on another device. Guest records stay in this browser.">When you sign in, your planner and moodboards are saved to your account on the server. Sign in with the same account to open them on another device. Guest records stay in this browser.</p>
+<p data-i18n="Use Back up and restore to download a copy of your planner.">Use Back up and restore to download a copy of your planner.</p>
 </section>
 </dialog>
 <dialog id="history-dialog">

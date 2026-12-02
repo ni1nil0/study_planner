@@ -72,6 +72,7 @@ function configureScrapbookSharing() {
   const dialog = byId('scrapbook-links-dialog');
   const share = byId('share-scrapbook');
   const signIn = byId('scrapbook-share-account');
+  const accountButton = byId('scrapbook-share-sync');
   const create = byId('create-scrapbook-link');
   const actions = byId('scrapbook-link-actions');
   const revoke = byId('revoke-scrapbook-link');
@@ -84,6 +85,18 @@ function configureScrapbookSharing() {
   let owner;
   let lookup;
 
+  function showSyncProblem(status) {
+    const messages = {
+      'not-ready': 'Open Account to check whether your planner has loaded.',
+      conflict: 'Another device saved a newer planner. Resolve the sync conflict in Account before sharing.',
+      'save-error': 'The board’s changes could not sync. Open Account to retry saving.',
+      missing: 'This board could not be found in the saved account planner. Check your saved copy in Account.',
+      'sign-in': 'Sign in again to manage this scrapbook link.',
+    };
+    accountButton.hidden = false;
+    shareStatus.textContent = tr(status === 'save-error' && cloudStoragePaused() ? cloudPauseMessage : messages[status]);
+  }
+
   function showLink(link) {
     output.value = link ? scrapbookShareUrl(link.token) : '';
     profileOption.checked = link?.show_profile === true;
@@ -94,19 +107,25 @@ function configureScrapbookSharing() {
   async function changeLink(action) {
     const current = owner;
     if (!current || current.busy) return;
-    const state = plannerCloud?.state();
-    if (state?.userId !== current.userId) return;
-    if (action === 'create' && (!state.ready || state.dirty || state.busy)) {
-      shareStatus.textContent = tr('Save this board to your account before sharing it.');
-      return;
-    }
+    const isCurrent = () => owner === current && dialog.open && plannerCloud.state().userId === current.userId;
+    if (!isCurrent()) return;
     current.busy = create.disabled = revoke.disabled = profileOption.disabled = true;
-    shareStatus.textContent = tr('Working on the share link…');
+    accountButton.hidden = true;
     try {
+      if (action === 'create') {
+        if (plannerCloud.state().dirty) shareStatus.textContent = tr('Syncing your board before sharing…');
+        const sync = await plannerCloud.saveBeforeSharing(current.userId);
+        if (!isCurrent()) return;
+        if (sync !== 'saved') {
+          showSyncProblem(sync);
+          return;
+        }
+      }
+      shareStatus.textContent = tr('Working on the share link…');
       const link = await plannerCloud.scrapbookLink(current.boardId, action, profileOption.checked);
-      if (owner !== current || !dialog.open || plannerCloud.state().userId !== current.userId) return;
+      if (!isCurrent()) return;
       if (action === 'create' && !link) {
-        shareStatus.textContent = tr('Save this board to your account before sharing it.');
+        showSyncProblem('missing');
         return;
       }
       current.link = link;
@@ -116,7 +135,7 @@ function configureScrapbookSharing() {
         ? 'Profile sharing updated.' : 'This scrapbook link is no longer available.');
       else shareStatus.textContent = '';
     } catch (error) {
-      if (owner !== current || !dialog.open) return;
+      if (!isCurrent()) return;
       profileOption.checked = current.link?.show_profile === true;
       const message = scrapbookSetupMissing(error)
         ? 'Scrapbook sharing needs the latest scrapbook-sharing.sql setup in Supabase.'
@@ -136,15 +155,16 @@ function configureScrapbookSharing() {
   function showDialog(boardId) {
     const state = plannerCloud?.state();
     const userId = state?.userId;
-    owner = boardId && userId ? { boardId, userId } : null;
+    owner = boardId && userId && state.ready ? { boardId, userId } : null;
     share.hidden = !boardId;
     signIn.hidden = Boolean(userId) || !plannerCloud;
-    create.hidden = actions.hidden = true;
+    create.hidden = actions.hidden = accountButton.hidden = true;
     create.disabled = revoke.disabled = profileOption.disabled = open.disabled = false;
     profileOption.checked = false;
     output.value = input.value = shareStatus.textContent = openStatus.textContent = '';
     dialog.showModal();
     if (owner) void changeLink('read');
+    else if (boardId && userId) showSyncProblem('not-ready');
   }
 
   async function openBook(token) {
@@ -184,7 +204,7 @@ function configureScrapbookSharing() {
   byId('open-scrapbook-links').onclick = () => {
     if (closeGalleryPostit()) showDialog(sharedGallery ? '' : activeBoard);
   };
-  signIn.onclick = () => {
+  signIn.onclick = accountButton.onclick = () => {
     dialog.close();
     byId('open-account').onclick();
   };
