@@ -41,7 +41,7 @@ class Metadata(HTMLParser):
             self.title.append(data)
 
 
-def fetch_preview(url, *, oembed=False):
+def fetch_preview(url, *, oembed=False, include_author=False):
     """Read bounded metadata from public URLs and validate every redirect before connecting."""
     accept = 'application/json' if oembed else 'text/html'
     content_types = ('application/json',) if oembed else ('text/html', 'application/xhtml+xml')
@@ -97,19 +97,26 @@ def fetch_preview(url, *, oembed=False):
                 payload = json.loads(markup.decode(charset))
                 if not isinstance(payload, dict):
                     raise ValueError('Invalid preview metadata.')
-                return {
+                preview = {
                     'title': preview_text(payload.get('title'), 200),
                     'description': preview_text(payload.get('description'), 350),
                     'image': image_url(url, payload.get('thumbnail_url')),
                 }
+                if include_author:
+                    preview['author'] = preview_text(payload.get('author_name'), 200)
+                return preview
             metadata = Metadata()
             metadata.feed(markup.decode(charset, errors='replace'))
             tags = metadata.tags
-            return {
+            preview = {
                 'title': (tags.get('og:title') or tags.get('twitter:title') or ' '.join(''.join(metadata.title).split()))[:200],
                 'description': (tags.get('og:description') or tags.get('description') or tags.get('twitter:description') or '')[:350],
                 'image': image_url(url, tags.get('og:image') or tags.get('twitter:image')),
             }
+            if include_author:
+                preview['title'] = preview['title'].removesuffix(' :: Behance').strip()
+                preview['author'] = preview_text(tags.get('author'), 200)
+            return preview
         finally:
             connection.close()
     raise ValueError('This link redirects too many times.')
@@ -146,9 +153,9 @@ def pinterest_endpoint(parts):
     return 'https://www.pinterest.com/oembed.json?' + urlencode({'url': pin})
 
 
-def try_oembed(endpoint):
+def try_oembed(endpoint, *, include_author=False):
     try:
-        return fetch_preview(endpoint, oembed=True)
+        return fetch_preview(endpoint, oembed=True, include_author=include_author)
     except (ValueError, OSError, http.client.HTTPException, LookupError):
         return None
 
@@ -157,25 +164,29 @@ def preview(url):
     """Use provider metadata when available, then fill in missing fields from the public page."""
     parts = urlsplit(url)
     endpoint = pinterest_endpoint(parts)
-    if (
+    behance = (
         parts.scheme in ('http', 'https')
         and parts.netloc.lower() in ('behance.net', 'www.behance.net')
-        and parts.path.startswith('/gallery/')
-    ):
+        and re.fullmatch(r'/gallery/[0-9]{1,20}(?:/[^/]+)?/?', parts.path)
+    )
+    if behance:
         project = 'https://www.behance.net' + parts.path
         endpoint = 'https://www.behance.net/services/oembed?' + urlencode({'url': project, 'format': 'json'})
     if not endpoint:
         return fetch_preview(url)
-    result = try_oembed(endpoint)
-    if result and result['image']:
+    result = try_oembed(endpoint, include_author=bool(behance))
+    if result and (result['image'] or (behance and result['title'] and result['author'])):
         return result
     try:
-        html = fetch_preview(url)
+        html = fetch_preview(url, include_author=bool(behance))
     except (ValueError, OSError, http.client.HTTPException, LookupError):
         if not result or not any(result.values()):
             raise
         return result
-    return {key: value or (result or {}).get(key, '') for key, value in html.items()}
+    merged = {key: value or (result or {}).get(key, '') for key, value in html.items()}
+    if behance and result:
+        merged['title'] = result['title'] or merged['title']
+    return merged
 
 
 class Handler(SimpleHTTPRequestHandler):

@@ -38,7 +38,7 @@ writeFileSync(join(output, '.nojekyll'), '\n');
 writeFileSync(join(output, 'README.md'), [
   '# Study Planner for GitHub Pages',
   'This edition runs in your browser. Save links and upload images to add thumbnails to moodboard cards. Guest records stay in this browser. Google sign-in saves records to your account when Supabase is configured.',
-  'Signed-in users can load previews for public Pinterest pins, including pin.it share links, when the Pinterest preview function is configured.',
+  'Public Behance project embeds load directly in the browser. Signed-in users can load previews for public Pinterest pins, including pin.it share links, when the Pinterest preview function is configured.',
   'The Python edition and local setup instructions are on the `main` branch.',
   history,
 ].join('\n\n') + '\n');

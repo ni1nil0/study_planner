@@ -61,7 +61,8 @@ let chosenTagColor = '';
 const tagPalette = [
   ['Red', '#e56670'], ['Orange', '#e89953'], ['Gold', '#d4ab3b'],
   ['Green theme', 'theme:forest'], ['Teal', '#36a6a1'], ['Blue theme', 'theme:midnight'],
-  ['Purple theme', 'theme:plum'], ['Pink theme', 'theme:rose'], ['Gray theme', 'theme:graphite'],
+  ['Purple theme', 'theme:plum'], ['Soft Pink theme', 'theme:soft-rose'],
+  ['Pink theme', 'theme:rose'], ['Gray theme', 'theme:graphite'],
 ];
 const boardPalette = [...tagPalette, ['White', '#ffffff']];
 let activeEvent = '';
@@ -80,6 +81,7 @@ let previewRequest;
 let previewCheck = 0;
 let draftPreview;
 let suggestedTitle = '';
+let suggestedCredit = '';
 const previewCache = new Map();
 let hostedPreviewCooldown;
 let lastHostedPreviewError;
@@ -108,6 +110,17 @@ function pinterestTitle(link, preview) {
   return isPinterestLink(link) && typeof preview?.title === 'string' ? preview.title.trim().slice(0, 100) : '';
 }
 
+function scrapPreviewTitle(link, preview) {
+  const project = behanceProjectInfo(link);
+  return project ? preview?.title?.slice(0, 100) || project.title : pinterestTitle(link, preview);
+}
+
+function withBehanceCredit(note, credit) {
+  if (!credit || note.split('\n').includes(credit)) return note;
+  const updated = note ? note + '\n' + credit : credit;
+  return updated.length <= byId('scrap-note').maxLength ? updated : note;
+}
+
 function scrapbookImageLink(image, pageUrl) {
   const url = parseWebUrl(pageUrl);
   if (!url) return image;
@@ -123,6 +136,24 @@ function scrapbookImageLink(image, pageUrl) {
     event.preventDefault();
   });
   return link;
+}
+
+function originalScrapLink(url) {
+  const link = element('a', 'scrap-gallery-link', tr('Open original ↗'));
+  link.href = url.href;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
+
+function behanceProjectFrame(src) {
+  const frame = element('iframe', 'behance-preview');
+  frame.src = src;
+  frame.title = tr('Behance project preview');
+  frame.loading = 'lazy';
+  frame.referrerPolicy = 'no-referrer';
+  frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+  return frame;
 }
 
 function previewCard(preview, pin = false, pageUrl = '') {
@@ -147,6 +178,13 @@ function showDraft(...content) {
 
 function showDraftHint(message) {
   showDraft(...(message ? [element('p', 'hint', message)] : []));
+}
+
+function showBehanceDraft(link) {
+  const embed = behanceProjectEmbedUrl(link);
+  if (!embed) return false;
+  showDraft(behanceProjectFrame(embed), originalScrapLink(parseWebUrl(link)));
+  return true;
 }
 
 function previewSetupHint(url) {
@@ -191,8 +229,9 @@ const pinterestPreviewMessages = {
 
 // Reuse a preview already in flight when the user saves a scrap before the automatic lookup finishes.
 async function loadPreview(url) {
-  const hosted = previewMode === 'pinterest';
-  const key = hosted ? pinterestPreviewKey(url) : url;
+  const project = behanceProjectInfo(url);
+  const hosted = !project && previewMode === 'pinterest';
+  const key = project ? 'behance:' + project.id : hosted ? pinterestPreviewKey(url) : url;
   const cached = previewCache.get(key);
   if (cached && cached.expires > Date.now()) return cached.preview;
   if (previewRequest?.key === key) return previewRequest.result;
@@ -202,17 +241,37 @@ async function loadPreview(url) {
   if (hosted && lastHostedPreviewError?.key === key && lastHostedPreviewError.expires > Date.now()) {
     throw new Error(tr(lastHostedPreviewError.message));
   }
-  const hint = previewSetupHint(url);
+  const hint = !project && previewSetupHint(url);
   if (hint) throw new Error(hint);
   const controller = new AbortController();
   const request = { key, controller };
-  const timeout = setTimeout(() => controller.abort(), 8000);
-  request.result = fetchLinkPreview(url, key, controller.signal).finally(() => {
+  const timeout = setTimeout(() => controller.abort(), project ? 2500 : 8000);
+  const pending = project ? fetchBehanceMetadata(project, controller.signal) : fetchLinkPreview(url, key, controller.signal);
+  request.result = pending.then((preview) => {
+    if (previewCache.size >= 128) previewCache.delete(previewCache.keys().next().value);
+    previewCache.set(key, { preview, expires: Date.now() + 60 * 60 * 1000 });
+    return preview;
+  }).finally(() => {
     clearTimeout(timeout);
     if (previewRequest === request) previewRequest = null;
   });
   previewRequest = request;
   return request.result;
+}
+
+async function fetchBehanceMetadata(project, signal) {
+  const local = previewMode === 'local' && window.location?.protocol !== 'file:';
+  const endpoint = local ? '/api/preview?' + new URLSearchParams({ url: project.url })
+    : 'https://www.behance.net/services/oembed?' + new URLSearchParams({ url: project.url, format: 'json' });
+  const response = await fetch(endpoint, { signal, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' });
+  if (!response.ok) throw new Error('Behance metadata is unavailable.');
+  const details = await response.json();
+  const text = (value, limit) => typeof value === 'string'
+    ? value.replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, limit) : '';
+  return {
+    title: text(details?.title, 100),
+    author: text(local ? details?.author : details?.author_name, 200),
+  };
 }
 
 async function fetchLinkPreview(url, key, signal) {
@@ -242,8 +301,6 @@ async function fetchLinkPreview(url, key, signal) {
       image: parseWebUrl(payload.image)?.href || '',
     };
     if (!preview.title && !preview.description && !preview.image) throw new Error(tr('No preview found. You can still save this link.'));
-    if (previewCache.size >= 128) previewCache.delete(previewCache.keys().next().value);
-    previewCache.set(key, { preview, expires: Date.now() + 60 * 60 * 1000 });
     return preview;
   } catch (error) {
     if (error instanceof TypeError) {
@@ -261,13 +318,26 @@ byId('scrap-link').addEventListener('input', () => {
   const titleInput = byId('scrap-title');
   if (suggestedTitle && titleInput.value === suggestedTitle) titleInput.value = '';
   suggestedTitle = '';
+  const noteInput = byId('scrap-note');
+  if (suggestedCredit) {
+    const lines = noteInput.value.split('\n');
+    const index = lines.lastIndexOf(suggestedCredit);
+    if (index !== -1) {
+      lines.splice(index, 1);
+      noteInput.value = lines.join('\n');
+    }
+  }
+  suggestedCredit = '';
   const url = byId('scrap-link').value.trim();
-  const hint = previewSetupHint(url);
+  const behance = showBehanceDraft(url);
+  const hint = !behance && previewSetupHint(url);
   if (hint || !parseWebUrl(url)) {
     showDraftHint(hint);
     return;
   }
-  showDraftHint(tr('Loading preview…'));
+  if (behance) {
+    if (!titleInput.value.trim()) titleInput.value = suggestedTitle = scrapPreviewTitle(url);
+  } else showDraftHint(tr('Loading preview…'));
   const check = previewCheck;
   previewTimer = setTimeout(async () => {
     const isCurrent = () => check === previewCheck && byId('scrap-dialog').open && byId('scrap-link').value.trim() === url;
@@ -275,14 +345,23 @@ byId('scrap-link').addEventListener('input', () => {
       const preview = await loadPreview(url);
       if (isCurrent()) {
         draftPreview = preview;
-        if (!titleInput.value.trim()) {
-          suggestedTitle = pinterestTitle(url, preview);
+        if (!titleInput.value.trim() || (behance && titleInput.value === suggestedTitle)) {
+          suggestedTitle = scrapPreviewTitle(url, preview);
           titleInput.value = suggestedTitle;
         }
-        showDraftPreview(preview);
+        if (behance) {
+          const credit = preview.author ? tr('By {name}', { name: preview.author }) : '';
+          const updatedNote = withBehanceCredit(noteInput.value, credit);
+          if (updatedNote !== noteInput.value) {
+            noteInput.value = updatedNote;
+            suggestedCredit = credit;
+          }
+        } else showDraftPreview(preview);
       }
     } catch (error) {
-      if (isCurrent()) showDraftHint(error.name === 'AbortError' ? tr('The preview request timed out. You can still save this link.') : error.message);
+      if (!isCurrent()) return;
+      if (behance) draftPreview = {};
+      else showDraftHint(error.name === 'AbortError' ? tr('The preview request timed out. You can still save this link.') : error.message);
     }
   }, 350);
 });
@@ -531,7 +610,7 @@ function renderCalendar() {
 }
 
 function themeColorKey(color) {
-  return typeof color === 'string' ? /^theme:(graphite|midnight|forest|plum|rose)$/.exec(color)?.[1] : undefined;
+  return typeof color === 'string' ? /^theme:(graphite|midnight|forest|plum|rose|soft-rose)$/.exec(color)?.[1] : undefined;
 }
 
 function normalizeHexColor(value) {
@@ -828,7 +907,7 @@ function renderTasks() {
 }
 
 function scrapLabel(scrap) {
-  return scrap.title || scrap.preview?.title || scrap.note?.slice(0, 60) || scrap.link || tr('Image scrap');
+  return scrap.title || scrap.preview?.title || scrapPreviewTitle(scrap.link) || scrap.note?.slice(0, 60) || scrap.link || tr('Image scrap');
 }
 
 function lastScrapSave(scrap) {
@@ -897,14 +976,17 @@ function openScrap(scrap) {
     return option;
   }));
   select.value = scrap?.boardId || activeBoard;
-  const legacyTitle = !scrap?.title ? pinterestTitle(scrap?.link, scrap?.preview) : '';
+  const legacyTitle = !scrap?.title ? scrapPreviewTitle(scrap?.link, scrap?.preview) : '';
   suggestedTitle = scrap?.titleFromPreview ? scrap.title : legacyTitle;
+  suggestedCredit = '';
   byId('scrap-title').value = scrap?.title || legacyTitle;
   byId('scrap-note').value = scrap?.note || '';
   byId('scrap-link').value = scrap?.link || '';
   draftPreview = scrap?.preview;
-  if (draftPreview) showDraftPreview(draftPreview);
-  else showDraftHint(previewSetupHint(scrap?.link));
+  if (!showBehanceDraft(scrap?.link)) {
+    if (draftPreview) showDraftPreview(draftPreview);
+    else showDraftHint(previewSetupHint(scrap?.link));
+  }
   byId('scrap-heading').textContent = scrap ? tr('Edit scrap') : tr('Add scrap');
   byId('scrap-error').textContent = '';
   byId('delete-scrap').hidden = !scrap;
@@ -1077,9 +1159,11 @@ function renderScraps() {
     card.dataset.scrapId = scrap.id;
     const image = safeImageSource(scrap.image);
     const previewImage = safeImageSource(scrap.preview?.image);
+    const behanceEmbed = behanceProjectEmbedUrl(scrap.link);
     if (image) card.append(scrapbookImageLink(galleryImage(image, scrap.title || tr('Moodboard scrap')), scrap.link));
+    else if (behanceEmbed) card.append(behanceProjectFrame(behanceEmbed));
     const pin = isPinterestLink(scrap.link);
-    const title = scrap.title || pinterestTitle(scrap.link, scrap.preview);
+    const title = scrap.title || scrapPreviewTitle(scrap.link, scrap.preview);
     if (pin && previewImage && !image) card.append(previewCard(scrap.preview, true, scrap.link));
     const pageUrl = parseWebUrl(scrap.link);
     if (pageUrl) {
@@ -1092,7 +1176,7 @@ function renderScraps() {
       card.append(heading);
     } else if (title) card.append(element('h2', '', title));
     if (scrap.note) card.append(element('p', '', scrap.note));
-    if (scrap.preview && (!pin || !previewImage)) card.append(previewCard(scrap.preview, pin, scrap.link));
+    if (!behanceEmbed && scrap.preview && (!pin || !previewImage)) card.append(previewCard(scrap.preview, pin, scrap.link));
     const lastSaved = lastScrapSave(scrap);
     if (lastSaved) card.append(element('p', 'task-date', tr('Last saved {date}', { date: dateLabel(lastSaved, { dateStyle: 'medium' }) })));
     if (!title && !scrap.note && !pageUrl && !image && !previewImage) card.append(element('p', 'empty', tr('Empty scrap')));
@@ -1515,7 +1599,9 @@ function dropPostit(event) {
 
 function gallerySpread(scrap) {
   const label = scrapLabel(scrap);
-  const image = safeImageSource(scrap.image) || safeImageSource(scrap.preview?.image);
+  const cover = safeImageSource(scrap.image);
+  const behanceEmbed = cover ? '' : behanceProjectEmbedUrl(scrap.link);
+  const image = cover || (behanceEmbed ? '' : safeImageSource(scrap.preview?.image));
   const url = parseWebUrl(scrap.link);
   const spread = element('div', 'scrap-spread');
   const details = element('div', 'scrap-book-page scrap-page-details');
@@ -1523,18 +1609,16 @@ function gallerySpread(scrap) {
   const copy = element('div', 'scrap-page-copy');
   const untitledNote = !image && scrap.note && !scrap.title && !scrap.preview?.title;
   copy.append(element('h2', '', untitledNote ? tr('Note') : label));
-  if (url && !image) {
-    const link = element('a', 'scrap-gallery-link', tr('Open original ↗'));
-    link.href = url.href;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    copy.append(link);
-  }
+  if (url && !image) copy.append(originalScrapLink(url));
   details.append(copy);
   if (image) {
     visual.classList.add('scrap-page-photo');
     const poster = galleryImage(image, label);
     visual.append(scrapbookImageLink(poster, url?.href));
+    spread.classList.add('has-image');
+  } else if (behanceEmbed) {
+    visual.classList.add('scrap-page-photo');
+    visual.append(behanceProjectFrame(behanceEmbed));
     spread.classList.add('has-image');
   } else if (url) {
     visual.append(element('p', 'scrap-page-domain', url.hostname));
@@ -1545,12 +1629,21 @@ function gallerySpread(scrap) {
   return spread;
 }
 
+function cloneGalleryPage(page) {
+  const clone = page.cloneNode(true);
+  // Keep animation copies from opening duplicate external frames.
+  for (const frame of clone.querySelectorAll('iframe.behance-preview')) {
+    frame.replaceWith(element('div', 'behance-preview', tr('Behance project preview')));
+  }
+  return clone;
+}
+
 function galleryTurnFace(spread, side, className) {
   const face = element('div', 'scrap-turn-face ' + className);
   const notes = spread.children[2].cloneNode(true);
   notes.classList.add('scrap-turn-notes');
   notes.dataset.side = String(side);
-  face.append(spread.children[side].cloneNode(true), notes);
+  face.append(cloneGalleryPage(spread.children[side]), notes);
   return face;
 }
 
@@ -1584,7 +1677,7 @@ function liftGalleryPage(edge, direction, event) {
   overlay.dataset.layout = single ? 'single' : 'spread';
   overlay.setAttribute('aria-hidden', 'true');
   overlay.setAttribute('inert', '');
-  leaf.append(single ? spread.cloneNode(true)
+  leaf.append(single ? cloneGalleryPage(spread)
     : galleryTurnFace(spread, direction === 'forward' ? 1 : 0, 'scrap-turn-front'));
   overlay.append(leaf);
   galleryStage.append(overlay);
@@ -1620,7 +1713,7 @@ function animateGalleryPage(previous, current, forward, startTransform) {
   turn.setAttribute('aria-hidden', 'true');
   turn.setAttribute('inert', '');
   if (gallerySinglePage.matches) {
-    leaf.append(previous.cloneNode(true));
+    leaf.append(cloneGalleryPage(previous));
   } else {
     const frontPage = forward ? 1 : 0;
     const backPage = 1 - frontPage;
@@ -1879,6 +1972,10 @@ function appearanceMode(value) {
   return value;
 }
 
+function plannerThemeChoice({ theme, pinkTone }) {
+  return theme === 'rose' && pinkTone === 'soft' ? 'soft-rose' : theme;
+}
+
 function renderSwatches() {
   themeSwatches.dataset.theme = settingsTheme.value;
   themeSwatches.dataset.mode = appearanceMode(appearance.value);
@@ -1894,7 +1991,7 @@ function renderSettings() {
   const chosenLanguage = settingsDialog.open ? settingsLanguage.value : savedLanguage;
   if (applyPlannerLanguage(chosenLanguage)) renderHistory();
   byId('settings-language-hint').hidden = chosenLanguage === savedLanguage;
-  document.documentElement.dataset.theme = data.settings.theme;
+  document.documentElement.dataset.theme = plannerThemeChoice(data.settings);
   const mode = appearanceMode(data.settings.appearance);
   document.documentElement.dataset.mode = mode;
   byId('page-color-scheme').content = mode === 'light' ? 'only light' : 'dark';
@@ -1920,7 +2017,7 @@ byId('open-settings').onclick = () => {
   settingsPhotoRemoved = false;
   byId('settings-name').value = data.settings.name === defaultSettings.name ? '' : data.settings.name;
   settingsLanguage.value = savedPlannerLanguage();
-  settingsTheme.value = data.settings.theme;
+  settingsTheme.value = plannerThemeChoice(data.settings);
   appearance.value = data.settings.appearance;
   renderSwatches();
   settingsDialog.showModal();
@@ -1975,7 +2072,10 @@ byId('settings-form').onsubmit = async (event) => {
   const name = byId('settings-name').value.trim() || defaultSettings.name;
   const file = settingsPhoto.files[0];
   const icon = settingsIconDraft();
-  const settings = { name, language: settingsLanguage.value, theme: settingsTheme.value, appearance: appearance.value, ...icon };
+  const theme = settingsTheme.value;
+  // Keep the stored Pink theme compatible with builds that predate the tone choice.
+  const settings = { name, language: settingsLanguage.value, theme: theme === 'soft-rose' ? 'rose' : theme, appearance: appearance.value, ...icon };
+  if (theme === 'soft-rose') settings.pinkTone = 'soft';
   if (icon.iconType === 'emoji' && !/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(icon.iconValue)) {
     error.textContent = tr('Choose or enter an emoji.');
     return;
@@ -2737,10 +2837,14 @@ byId('scrap-form').onsubmit = async (event) => {
     }
   }
   let preview = draftPreview;
-  if (parseWebUrl(link) && !previewSetupHint(link) && !preview && scrapFields() === fields) {
+  const behance = Boolean(behanceProjectInfo(link));
+  const lookup = behance ? previous?.link !== link : link && !previewSetupHint(link);
+  let author = '';
+  if (lookup && !preview && scrapFields() === fields) {
     try {
-      showDraft(element('p', 'hint', tr('Loading preview…')));
+      if (!behance) showDraftHint(tr('Loading preview…'));
       preview = await loadPreview(link);
+      if (behance) author = preview.author;
     } catch {
       // Links can still be saved when a source does not provide metadata.
     }
@@ -2752,12 +2856,15 @@ byId('scrap-form').onsubmit = async (event) => {
   }
   const updatedOn = keyFor(new Date());
   const createdOn = previous ? previous.createdOn : updatedOn;
-  const previewTitle = pinterestTitle(link, preview);
-  const savedTitle = title || previewTitle;
-  const titleFromPreview = Boolean(savedTitle && (!title || title === suggestedTitle));
-  const scrap = { ...previous, id, title: savedTitle, titleFromPreview, note, link, image, preview, boardId, createdOn, updatedOn };
-  if (previous && note !== (previous.note || '') && previous.postits?.length) {
-    scrap.postits = postitsWithEditedText(scrapPostits(previous), note);
+  const previewTitle = scrapPreviewTitle(link, preview);
+  const useSuggestion = !title || title === suggestedTitle;
+  const savedTitle = behance && lookup && useSuggestion && previewTitle ? previewTitle : title || previewTitle;
+  const titleFromPreview = Boolean(savedTitle && useSuggestion);
+  const savedNote = withBehanceCredit(note, author ? tr('By {name}', { name: author }) : '');
+  if (behance) preview = previous?.link === link ? previous.preview : undefined;
+  const scrap = { ...previous, id, title: savedTitle, titleFromPreview, note: savedNote, link, image, preview, boardId, createdOn, updatedOn };
+  if (previous && savedNote !== (previous.note || '') && previous.postits?.length) {
+    scrap.postits = postitsWithEditedText(scrapPostits(previous), savedNote);
   }
   const scraps = previous ? data.scraps.map((item) => item.id === id ? scrap : item) : [...data.scraps, scrap];
   const message = boardId === activeBoard ? '' : tr('Saved to {name}', { name: boardDisplayName(data.boards.find((board) => board.id === boardId)) });

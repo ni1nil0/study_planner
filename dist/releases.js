@@ -36,10 +36,6 @@ const releaseHistory = [
     releaseNote('Made Update History scrollable.',
       '업데이트 기록을 스크롤해서 볼 수 있게 됐어요.'),
   ],
-  ['v1.6',
-    releaseNote('Added a Behance metadata lookup to the Python edition for projects that return preview data. On the hosted site, you can save Behance links with an uploaded image.',
-      '로컬판에서 비핸스가 미리보기 정보를 제공하는 프로젝트의 썸네일을 불러올 수 있어요. 공개 사이트에서는 비핸스 링크를 저장하고 이미지를 직접 올릴 수 있어요.'),
-  ],
   ['v1.7',
     releaseNote('Added preview status messages for links, including missing thumbnails and denied access.',
       '썸네일이 없거나 사이트에서 접근을 막는 경우, 링크 미리보기 영역에 이유를 보여줘요.'),
@@ -217,6 +213,12 @@ const releaseHistory = [
       '테마를 바꿔도 플래너 아이콘을 유지하고, 설정에서 실제로 고른 이모지에 선택 표시를 해요.'),
     releaseNote('Explain where planner records are saved in Help and add a direct support email to the Privacy Policy.',
       '도움말에서 기록이 어디에 저장되는지 안내하고, 개인정보처리방침에 문의 이메일을 추가했어요.'),
+  ],
+  ['v4.5',
+    releaseNote('Embed public Behance projects, suggest scrap titles, and add creator credits to notes when available.',
+      '공개 비핸스 프로젝트를 스크랩에서 바로 보고 제목을 자동으로 채워요. 제작자 정보도 가져올 수 있으면 노트에 추가해요.'),
+    releaseNote('Choose between Soft Pink and Strawberry Milk, each with a light and dark palette.',
+      '차분한 핑크와 딸기우유 핑크 중에서 고를 수 있어요. 두 테마 모두 라이트·다크 모드를 지원해요.'),
   ],
 ];
 

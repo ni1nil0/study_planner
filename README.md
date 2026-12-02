@@ -28,7 +28,7 @@ Add `http://127.0.0.1:8000/pages-preview/` to Supabase Authentication → URL Co
 
 - **Planner data.** [app.js](dist/app.js) owns the open planner and routes changes to browser storage or the signed-in account. [cloud.js](dist/cloud.js) keeps the account planner separate from guest records and sends account changes to Supabase. Each saved planner has a revision ID to catch edits made from another device.
 - **Hosting.** Edit the browser files in `dist/` and push to `main`. GitHub Actions builds the hosted edition and deploys it to GitHub Pages. The build fingerprints CSS and JavaScript so the same public URL can load updated assets.
-- **Link previews.** The Python edition uses its local `/api/preview` endpoint. GitHub Pages uses the Supabase `pinterest-preview` Edge Function for signed-in Pinterest previews. The function handles the cache and usage limits before fetching Pinterest metadata.
+- **Link previews.** Paste a public Behance project link to embed it in a scrap and suggest a title based on its URL. When Behance provides metadata, the app uses the project title and adds a creator credit to the note. The hosted app requests this information directly from Behance. The Python edition uses its local `/api/preview` endpoint for metadata previews. GitHub Pages uses the Supabase `pinterest-preview` Edge Function for signed-in Pinterest previews, with caching and usage limits.
 
 ## Source guide
 
@@ -41,7 +41,7 @@ Add `http://127.0.0.1:8000/pages-preview/` to Supabase Authentication → URL Co
 | [dist/app.js](dist/app.js) | Connects the interface to its state and handles editing, drag and drop, storage, and rendering. |
 | [dist/cloud.js](dist/cloud.js) | Connects to Supabase for Google sign-in, profiles, account saves and deletion, and hosted Pinterest requests. |
 | [dist/cloud-config.js](dist/cloud-config.js) | Holds the public Supabase project URL and publishable key. |
-| [dist/safe-content.js](dist/safe-content.js) | Validates links and image sources from saves, imports, and shared scrapbooks. |
+| [dist/safe-content.js](dist/safe-content.js) | Validates links and image sources from saves, imports, and shared scrapbooks, and builds official Behance embed URLs from project links. |
 | [dist/startup.js](dist/startup.js) | Reports errors if an app script fails before the planner opens. |
 | [dist/scrapbook-sharing.js](dist/scrapbook-sharing.js) | Creates and opens scrapbook links and loads the public read-only view. |
 | [dist/scrapbook-tools.js](dist/scrapbook-tools.js) | Reorders scrapbook tools and shows deleted Post-its that can still be restored. |
@@ -115,6 +115,11 @@ The planner displays a short-break dialog for preview limits and readable Supaba
 
 <!-- BEGIN UPDATE HISTORY -->
 ## Update history
+
+### v4.5
+
+- Embed public Behance projects, suggest scrap titles, and add creator credits to notes when available.
+- Choose between Soft Pink and Strawberry Milk, each with a light and dark palette.
 
 ### v4.4
 
@@ -264,10 +269,6 @@ The planner displays a short-break dialog for preview limits and readable Supaba
 ### v1.7
 
 - Added preview status messages for links, including missing thumbnails and denied access.
-
-### v1.6
-
-- Added a Behance metadata lookup to the Python edition for projects that return preview data. On the hosted site, you can save Behance links with an uploaded image.
 
 ### v1.5
 
