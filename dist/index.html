@@ -2,22 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0; style-src 'self'; img-src http: https: data: blob:; connect-src 'self' https://ocsuatitpyuvywdyruuz.supabase.co; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta id="page-color-scheme" name="color-scheme" content="light dark">
 <title data-i18n="Study Planner">Study Planner</title>
 <meta name="description" content="A monthly calendar, task list, and moodboard for studying.">
 <link rel="stylesheet" href="style.css">
-<script>
-window.addEventListener('error', (event) => {
-  const status = document.getElementById('startup-status');
-  if (!status || status.hidden) return;
-  const script = event.target?.tagName === 'SCRIPT' ? event.target.getAttribute('src') : '';
-  if (script || event.message) {
-    status.textContent = 'Study Planner could not start. ' + (script ? 'Could not load ' + script + '.' : event.message);
-  }
-}, true);
-</script>
+<script src="startup.js"></script>
 <!-- These deferred scripts share one scope. Load the helpers before app.js binds the interface. -->
+<script defer src="safe-content.js"></script>
 <script defer src="i18n.js"></script>
 <script defer src="ical.js"></script>
 <script defer src="calendar-csv.js"></script>
@@ -26,6 +20,8 @@ window.addEventListener('error', (event) => {
 <script defer src="releases.js"></script>
 <script defer src="cloud-config.js"></script>
 <script defer src="cloud.js"></script>
+<script defer src="scrapbook-sharing.js"></script>
+<script defer src="scrapbook-tools.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
@@ -126,24 +122,29 @@ window.addEventListener('error', (event) => {
 <header class="scrap-gallery-header">
 <button id="back-to-board" type="button" aria-label="Back to board" data-i18n-aria-label="Back to board"><span aria-hidden="true">‹</span> <span data-i18n="Board">Board</span></button>
 <h1 id="scrap-gallery-heading"></h1>
+<button id="finish-scrapbook-tools" type="button" hidden data-i18n="Done">Done</button>
+<button id="open-shared-scrapbook-profile" type="button" aria-label="View owner's profile" title="View owner's profile" aria-haspopup="dialog" aria-controls="shared-scrapbook-profile-dialog" data-i18n-aria-label="View owner's profile" data-i18n-title="View owner's profile" hidden><span class="header-icon account-icon" aria-hidden="true"></span></button>
 </header>
 <div class="scrap-gallery-stage">
 <div id="scrap-gallery-stage" class="scrap-gallery-pages"></div>
 <button id="scrap-edge-previous" class="scrap-page-edge" type="button" aria-label="Turn to previous page" data-i18n-aria-label="Turn to previous page"></button>
 <button id="scrap-edge-next" class="scrap-page-edge" type="button" aria-label="Turn to next page" data-i18n-aria-label="Turn to next page"></button>
 </div>
-<div class="scrap-postit-tools">
-<button id="scrap-postit-stack" class="scrap-postit-stack" type="button" aria-label="Add a Post-it note" title="Drag a Post-it onto the book" data-i18n-aria-label="Add a Post-it note" data-i18n-title="Drag a Post-it onto the book">
+<div id="scrap-postit-tools" class="scrap-postit-tools">
+<button id="open-scrapbook-links" class="scrapbook-tool scrapbook-links-icon" type="button" aria-label="Scrapbook links" title="Scrapbook links" data-i18n-aria-label="Scrapbook links" data-i18n-title="Scrapbook links"><span class="scrapbook-link-tile" aria-hidden="true"><span class="scrapbook-link-chain"></span></span><span data-i18n="Links">Links</span></button>
+<button id="scrap-postit-stack" class="scrapbook-tool scrap-postit-stack" type="button" aria-label="Add a Post-it note" title="Drag a Post-it onto the book" data-i18n-aria-label="Add a Post-it note" data-i18n-title="Drag a Post-it onto the book">
 <span class="scrap-postit-stack-icon" aria-hidden="true"><span class="scrap-postit-stack-paper"></span></span><span data-i18n="Post-its">Post-its</span>
 </button>
-<div id="scrap-postit-bin" class="scrap-postit-bin" aria-hidden="true">
-<span class="scrap-postit-bin-can"><span class="scrap-postit-bin-body"></span><span id="scrap-postit-bin-mouth" class="scrap-postit-bin-mouth"></span><span class="scrap-postit-bin-lid"></span></span>
+<button id="scrap-postit-bin" class="scrapbook-tool scrap-postit-bin" type="button" aria-label="Open Post-it Trash" data-i18n-aria-label="Open Post-it Trash">
+<span class="scrap-postit-bin-can" aria-hidden="true"><span class="scrap-postit-bin-body"></span><span id="scrap-postit-bin-mouth" class="scrap-postit-bin-mouth"></span><span class="scrap-postit-bin-lid"></span></span>
 <span data-i18n="Trash">Trash</span>
-</div>
+</button>
 </div>
 <footer class="scrap-gallery-footer">
 <div class="scrap-gallery-footer-line">
 <p id="scrap-gallery-count" aria-live="polite" aria-atomic="true"></p>
+<p id="shared-scrapbook-label" class="hint" hidden data-i18n="Shared scrapbook · Read only">Shared scrapbook · Read only</p>
+<p id="scrapbook-reorder-hint" class="hint" hidden data-i18n="Drag the tools to rearrange them, or use Alt and the arrow keys.">Drag the tools to rearrange them, or use Alt and the arrow keys.</p>
 <button id="undo-scrap-postit" type="button" hidden data-i18n="Undo removal">Undo removal</button>
 </div>
 <div id="scrap-gallery-thumbnails" class="scrap-gallery-thumbnails" role="group" aria-label="All scraps in this board" data-i18n-aria-label="All scraps in this board"></div>
@@ -235,7 +236,45 @@ window.addEventListener('error', (event) => {
 <div class="actions"><button id="cancel-board-delete" type="button" data-i18n="Cancel">Cancel</button><button id="confirm-board-delete" class="danger-button" data-i18n="Delete board">Delete board</button></div>
 </form>
 </dialog>
-<dialog id="scrap-dialog"><header class="dialog-head"><h2 id="scrap-heading" data-i18n="Add scrap">Add scrap</h2><button class="close" aria-label="Close scrap" data-i18n-aria-label="Close scrap">×</button></header><form id="scrap-form"><label><span data-i18n="Board">Board</span><select id="scrap-board" required></select></label><label><span data-i18n="Title">Title</span><input id="scrap-title" maxlength="100"></label><label><span data-i18n="Note">Note</span><textarea id="scrap-note" rows="4" maxlength="2000"></textarea></label><label><span data-i18n="Link">Link</span><input id="scrap-link" type="url" placeholder="https://"></label><div id="link-preview" aria-live="polite" hidden></div><label><span data-i18n="Image">Image</span><input id="scrap-image" type="file" accept="image/*" aria-describedby="scrap-image-hint"></label><button type="button" id="remove-scrap-image" hidden data-i18n="Remove image">Remove image</button><p id="scrap-image-hint" class="hint" data-i18n="Up to 20 MB. Large images are resized for storage.">Up to 20 MB. Large images are resized for storage.</p><p id="scrap-error" role="alert"></p><div class="actions"><button type="button" id="delete-scrap" hidden data-i18n="Delete scrap">Delete scrap</button><button class="primary" data-i18n="Save scrap">Save scrap</button></div></form></dialog>
+<dialog id="scrap-dialog"><header class="dialog-head"><h2 id="scrap-heading" data-i18n="Add scrap">Add scrap</h2><button class="close" aria-label="Close scrap" data-i18n-aria-label="Close scrap">×</button></header><form id="scrap-form"><label><span data-i18n="Board">Board</span><select id="scrap-board" required></select></label><label><span data-i18n="Title">Title</span><input id="scrap-title" maxlength="100"></label><label><span data-i18n="Note">Note</span><textarea id="scrap-note" rows="4" maxlength="2000"></textarea></label><label><span data-i18n="Link">Link</span><input id="scrap-link" type="url" placeholder="https://"></label><div id="link-preview" aria-live="polite" hidden></div><label><span data-i18n="Image">Image</span><input id="scrap-image" type="file" accept="image/png,image/apng,image/jpeg,image/gif,image/webp,image/avif,image/bmp,image/tiff,image/heic,image/heif,image/x-icon,image/vnd.microsoft.icon" aria-describedby="scrap-image-hint"></label><button type="button" id="remove-scrap-image" hidden data-i18n="Remove image">Remove image</button><p id="scrap-image-hint" class="hint" data-i18n="Up to 20 MB. Large images are resized for storage.">Up to 20 MB. Large images are resized for storage.</p><p id="scrap-error" role="alert"></p><div class="actions"><button type="button" id="delete-scrap" hidden data-i18n="Delete scrap">Delete scrap</button><button class="primary" data-i18n="Save scrap">Save scrap</button></div></form></dialog>
+<dialog id="scrapbook-links-dialog">
+<header class="dialog-head"><h2 id="scrapbook-links-heading" data-i18n="Scrapbook links">Scrapbook links</h2><button class="close" type="button" aria-label="Close" data-i18n-aria-label="Close">×</button></header>
+<section id="share-scrapbook" hidden>
+<h3 data-i18n="Share this scrapbook">Share this scrapbook</h3>
+<p class="hint" data-i18n="Anyone with the link can see the scraps, images, and notes on this board. Changes to the board will appear on the shared link.">Anyone with the link can see the scraps, images, and notes on this board. Changes to the board will appear on the shared link.</p>
+<button id="scrapbook-share-account" type="button" hidden data-i18n="Sign in to share">Sign in to share</button>
+<button id="create-scrapbook-link" class="primary" type="button" hidden data-i18n="Create share link">Create share link</button>
+<div id="scrapbook-link-actions" hidden>
+<label><span data-i18n="Share link">Share link</span><input id="scrapbook-link-output" type="url" readonly></label>
+<label class="scrapbook-profile-option"><input id="scrapbook-share-profile" type="checkbox" aria-describedby="scrapbook-share-profile-hint"><span data-i18n="Share my profile on this link">Share my profile on this link</span></label>
+<p id="scrapbook-share-profile-hint" class="hint" data-i18n="Link holders can see your display name, photo, and bio once you’ve set up your profile.">Link holders can see your display name, photo, and bio once you’ve set up your profile.</p>
+<div class="actions"><button id="revoke-scrapbook-link" class="danger-text" type="button" data-i18n="Turn off link">Turn off link</button><button id="copy-scrapbook-link" class="primary" type="button" data-i18n="Copy link">Copy link</button></div>
+</div>
+<p id="scrapbook-share-status" class="hint" role="status"></p>
+</section>
+<form id="open-shared-scrapbook">
+<label><span data-i18n="Open a shared scrapbook">Open a shared scrapbook</span><input id="shared-scrapbook-url" type="url" required inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://"></label>
+<div class="actions"><button id="open-shared-scrapbook-submit" data-i18n="Open scrapbook">Open scrapbook</button></div>
+<p id="scrapbook-open-status" class="hint" role="status"></p>
+</form>
+</dialog>
+<dialog id="shared-scrapbook-profile-dialog">
+<header class="dialog-head"><h2 id="shared-scrapbook-profile-heading" data-i18n="Scrapbook owner">Scrapbook owner</h2><button class="close" type="button" aria-label="Close" data-i18n-aria-label="Close">×</button></header>
+<div class="profile-summary">
+<span id="shared-scrapbook-profile-initial" class="profile-avatar" aria-hidden="true"></span>
+<img id="shared-scrapbook-profile-avatar" class="profile-avatar" alt="" hidden>
+<div class="profile-details">
+<strong id="shared-scrapbook-profile-name" dir="auto"></strong>
+<p id="shared-scrapbook-profile-bio" class="profile-bubble" dir="auto" hidden></p>
+</div>
+</div>
+</dialog>
+<dialog id="scrapbook-trash-dialog">
+<header class="dialog-head"><h2 id="scrapbook-trash-heading" data-i18n="Post-it Trash">Post-it Trash</h2><button class="close" type="button" aria-label="Close" data-i18n-aria-label="Close">×</button></header>
+<p class="hint" data-i18n="You can restore deleted Post-its for up to 7 days.">You can restore deleted Post-its for up to 7 days.</p>
+<ul id="scrapbook-trash-list"></ul>
+<p id="scrapbook-trash-status" class="hint" role="status"></p>
+</dialog>
 <dialog id="settings-dialog">
 <header class="dialog-head"><h2 id="settings-heading" data-i18n="Settings">Settings</h2><button class="close" aria-label="Close settings" data-i18n-aria-label="Close settings">×</button></header>
 <form id="settings-form">
@@ -290,7 +329,7 @@ window.addEventListener('error', (event) => {
 <p id="account-status" class="hint" role="status"></p>
 <section id="account-profile" aria-labelledby="account-profile-heading" hidden>
 <h3 id="account-profile-heading" data-i18n="Profile">Profile</h3>
-<div id="account-profile-summary" hidden>
+<div id="account-profile-summary" class="profile-summary" hidden>
 <span id="account-profile-initial" class="profile-avatar" aria-hidden="true"></span>
 <img id="account-profile-avatar" class="profile-avatar" alt="" hidden>
 <div class="profile-details">

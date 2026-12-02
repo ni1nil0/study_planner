@@ -2,7 +2,8 @@ const plannerBackupFormat = 'study-planner';
 const plannerBackupVersion = 1;
 
 function encodePlannerBackup(planner) {
-  return JSON.stringify({ format: plannerBackupFormat, version: plannerBackupVersion, planner }, null, 2);
+  const current = { ...planner, deletedPostits: recentDeletedPostits(planner.deletedPostits) };
+  return JSON.stringify({ format: plannerBackupFormat, version: plannerBackupVersion, planner: current }, null, 2);
 }
 
 function decodePlannerBackup(text) {
@@ -49,5 +50,5 @@ function validatePlannerBackup(saved) {
       || !['tasks', 'events', 'untagged'].every((key) => typeof saved.filters[key] === 'boolean')) {
     throw new Error(tr('The backup settings are invalid.'));
   }
-  return saved;
+  return { ...saved, deletedPostits: recentDeletedPostits(saved.deletedPostits) };
 }

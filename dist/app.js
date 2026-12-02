@@ -5,7 +5,7 @@ const defaultBoard = { id: 'general', name: 'General' };
 const defaultSettings = { name: 'Study Planner', language: 'system', theme: 'graphite', appearance: 'dark', iconType: 'default', iconValue: '' };
 
 function emptyPlanner() {
-  return { settings: defaultSettings, boards: [defaultBoard], tasks: [], taskTags: [], tagColors: {}, scraps: [], events: [], filters: { tasks: true, events: true, hiddenTags: [], untagged: true } };
+  return { settings: defaultSettings, boards: [defaultBoard], tasks: [], taskTags: [], tagColors: {}, scraps: [], events: [], deletedPostits: [], filters: { tasks: true, events: true, hiddenTags: [], untagged: true } };
 }
 
 // Normalize older browser records at startup, including single-tag events and scraps saved before boards existed.
@@ -23,6 +23,7 @@ function readBrowserPlanner() {
       ...defaults,
       ...saved,
       events,
+      deletedPostits: recentDeletedPostits(saved.deletedPostits),
       taskTags: [...new Set([...tags, ...saved.tasks.flatMap((task) => task.tags || []), ...events.flatMap((event) => event.tags)])],
       tagColors: saved.tagColors || {},
       boards: Array.isArray(saved.boards) ? saved.boards : [defaultBoard],
@@ -85,15 +86,6 @@ let accountUsageRetryAt = 0;
 let servicePause;
 const cloudPauseMessage = 'Account storage and automatic previews are taking a short break.';
 
-function parseWebUrl(link) {
-  try {
-    const url = new URL(link);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url : null;
-  } catch {
-    return null;
-  }
-}
-
 function isPinterestLink(link) {
   const url = parseWebUrl(link);
   return url && (url.hostname === 'pin.it' || (/(^|\.)pinterest\.(com|co\.kr|co\.uk|ca|de|fr)$/.test(url.hostname) && url.pathname.startsWith('/pin/')));
@@ -112,13 +104,14 @@ function pinterestPreviewKey(link) {
 }
 
 function pinterestTitle(link, preview) {
-  return isPinterestLink(link) ? preview?.title?.trim().slice(0, 100) || '' : '';
+  return isPinterestLink(link) && typeof preview?.title === 'string' ? preview.title.trim().slice(0, 100) : '';
 }
 
 function scrapbookImageLink(image, pageUrl) {
-  if (!parseWebUrl(pageUrl)) return image;
+  const url = parseWebUrl(pageUrl);
+  if (!url) return image;
   const link = element('a', 'scrap-image-link');
-  link.href = pageUrl;
+  link.href = url.href;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   link.setAttribute('aria-label', tr('Open original link in a new window'));
@@ -133,17 +126,15 @@ function scrapbookImageLink(image, pageUrl) {
 
 function previewCard(preview, pin = false, pageUrl = '') {
   const card = element('div', pin ? 'preview-card pin-preview' : 'preview-card');
-  if (preview.image) {
-    const image = element('img');
-    image.src = preview.image;
-    image.alt = '';
-    image.referrerPolicy = 'no-referrer';
+  const src = safeImageSource(preview.image);
+  if (src) {
+    const image = galleryImage(src);
     const thumbnail = scrapbookImageLink(image, pageUrl);
     image.onerror = () => thumbnail.remove();
     card.append(thumbnail);
   }
   if (!pin && preview.title) card.append(element('strong', '', preview.title));
-  if (preview.description && (!pin || !preview.image)) card.append(element('p', '', preview.description));
+  if (preview.description && (!pin || !src)) card.append(element('p', '', preview.description));
   return card;
 }
 
@@ -228,13 +219,13 @@ async function fetchLinkPreview(url, key, signal) {
   try {
     const response = hosted ? await plannerCloud.pinterestPreview(url, signal)
       : await fetch('/api/preview?' + new URLSearchParams({ url }), { signal });
-    const preview = await response.json().catch(() => null);
-    if (!response.ok || !preview) {
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || !payload) {
       const fallback = 'Could not check the preview. You can still save this link.';
-      if (!hosted) throw new Error(tr(preview?.error || fallback));
+      if (!hosted) throw new Error(tr(typeof payload?.error === 'string' ? payload.error : fallback));
       const reason = response.status === 401 ? 'sign_in' : response.status === 402 ? 'cloud_paused'
-        : response.status === 429 && !['daily_limit', 'cooldown', 'cloud_paused'].includes(preview?.error)
-          ? 'capacity' : preview?.error;
+        : response.status === 429 && !['daily_limit', 'cooldown', 'cloud_paused'].includes(payload?.error)
+          ? 'capacity' : payload?.error;
       const message = (Object.hasOwn(pinterestPreviewMessages, reason) && pinterestPreviewMessages[reason]) || fallback;
       if (['daily_limit', 'cooldown', 'capacity', 'disabled'].includes(reason)) {
         const expires = usageRetryAt(response, reason === 'disabled' ? 300 : 60);
@@ -244,6 +235,11 @@ async function fetchLinkPreview(url, key, signal) {
       if (reason !== 'sign_in') lastHostedPreviewError = { key, message, expires: Date.now() + 15000 };
       throw new Error(tr(message));
     }
+    const preview = {
+      title: typeof payload.title === 'string' ? payload.title.slice(0, 200) : '',
+      description: typeof payload.description === 'string' ? payload.description.slice(0, 350) : '',
+      image: parseWebUrl(payload.image)?.href || '',
+    };
     if (!preview.title && !preview.description && !preview.image) throw new Error(tr('No preview found. You can still save this link.'));
     if (previewCache.size >= 128) previewCache.delete(previewCache.keys().next().value);
     previewCache.set(key, { preview, expires: Date.now() + 60 * 60 * 1000 });
@@ -323,6 +319,7 @@ function plannerSaveError(message) {
 // Route edits to the active account or the guest copy. A successful return means the UI can render the edit.
 // Account writes finish asynchronously and the account window reports whether they reached Supabase.
 function save(next, message = '') {
+  next = { ...next, deletedPostits: recentDeletedPostits(next.deletedPostits) };
   if (plannerCloud?.state().ready) {
     if (cloudStoragePaused()) {
       announce(tr(cloudPauseMessage));
@@ -1073,30 +1070,27 @@ function renderScraps() {
   const cards = boardScraps.map((scrap) => {
     const card = element('article', 'scrap');
     card.dataset.scrapId = scrap.id;
-    if (scrap.image) {
-      const img = element('img');
-      img.src = scrap.image;
-      img.alt = scrap.title || tr('Moodboard scrap');
-      card.append(scrapbookImageLink(img, scrap.link));
-    }
+    const image = safeImageSource(scrap.image);
+    const previewImage = safeImageSource(scrap.preview?.image);
+    if (image) card.append(scrapbookImageLink(galleryImage(image, scrap.title || tr('Moodboard scrap')), scrap.link));
     const pin = isPinterestLink(scrap.link);
     const title = scrap.title || pinterestTitle(scrap.link, scrap.preview);
-    if (pin && scrap.preview?.image && !scrap.image) card.append(previewCard(scrap.preview, true, scrap.link));
+    if (pin && previewImage && !image) card.append(previewCard(scrap.preview, true, scrap.link));
     const pageUrl = parseWebUrl(scrap.link);
     if (pageUrl) {
       const heading = element('h2', title ? '' : 'scrap-link-fallback');
       const link = element('a', 'scrap-title-link', title || pageUrl.hostname);
-      link.href = scrap.link;
+      link.href = pageUrl.href;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       heading.append(link);
       card.append(heading);
     } else if (title) card.append(element('h2', '', title));
     if (scrap.note) card.append(element('p', '', scrap.note));
-    if (scrap.preview && (!pin || !scrap.preview.image)) card.append(previewCard(scrap.preview, pin, scrap.link));
+    if (scrap.preview && (!pin || !previewImage)) card.append(previewCard(scrap.preview, pin, scrap.link));
     const lastSaved = lastScrapSave(scrap);
     if (lastSaved) card.append(element('p', 'task-date', tr('Last saved {date}', { date: dateLabel(lastSaved, { dateStyle: 'medium' }) })));
-    if (!scrap.title && !scrap.note && !scrap.link && !scrap.image) card.append(element('p', 'empty', tr('Empty scrap')));
+    if (!title && !scrap.note && !pageUrl && !image && !previewImage) card.append(element('p', 'empty', tr('Empty scrap')));
     const edit = element('button', '', tr('Edit'));
     edit.addEventListener('click', () => openScrap(scrap));
     card.append(edit);
@@ -1116,11 +1110,9 @@ function renderBoardOverview() {
     for (const [index, scrap] of previews.entries()) {
       const tile = element('span', 'board-preview');
       tile.style.setProperty('--stack-index', String(index - (previews.length - 1) / 2));
-      const image = scrap.image || scrap.preview?.image;
+      const image = safeImageSource(scrap.image) || safeImageSource(scrap.preview?.image);
       if (image) {
-        const thumbnail = element('img');
-        thumbnail.src = image;
-        thumbnail.alt = '';
+        const thumbnail = galleryImage(image);
         thumbnail.loading = 'lazy';
         tile.append(thumbnail);
       } else {
@@ -1157,11 +1149,11 @@ const postitBin = byId('scrap-postit-bin');
 const postitBinMouth = byId('scrap-postit-bin-mouth');
 const undoPostitButton = byId('undo-scrap-postit');
 const defaultPostitPosition = { x: .14, y: .7 };
-const maxScrapNoteLength = 2000;
 const galleryMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const gallerySinglePage = window.matchMedia('(max-width: 640px)');
 let galleryScraps = [];
 let galleryIndex = 0;
+let sharedGallery = false;
 let boardScrollY = 0;
 let pageSwipe;
 let swipeMoved = false;
@@ -1172,6 +1164,7 @@ let galleryLift;
 
 function galleryImage(src, alt = '') {
   const image = element('img');
+  image.referrerPolicy = 'no-referrer';
   image.src = src;
   image.alt = alt;
   image.decoding = 'async';
@@ -1185,7 +1178,7 @@ function galleryThumbnail(scrap, index) {
   button.tabIndex = -1;
   button.title = label;
   button.setAttribute('aria-label', `${index + 1}. ${label}`);
-  const image = scrap.image || scrap.preview?.image;
+  const image = safeImageSource(scrap.image) || safeImageSource(scrap.preview?.image);
   if (image) {
     const thumbnail = galleryImage(image);
     thumbnail.loading = 'lazy';
@@ -1219,13 +1212,17 @@ function postitsWithEditedText(postits, text) {
   return [{ ...postits[0], text }];
 }
 
-function saveGalleryPostits(scrap, postits, focusId, message = tr('Note saved.')) {
+function saveGalleryPostits(scrap, postits, focusId, message = tr('Note saved.'), deletedPostits = data.deletedPostits) {
   const updated = { ...scrap, postits, note: combinedPostitText(postits), updatedOn: keyFor(new Date()) };
   const scraps = data.scraps.map((item) => item.id === scrap.id ? updated : item);
-  if (!save({ ...data, scraps }, message)) return false;
-  galleryScraps[galleryIndex] = updated;
-  galleryThumbnails.children[galleryIndex].replaceWith(galleryThumbnail(updated, galleryIndex));
+  if (!save({ ...data, scraps, deletedPostits }, message)) return false;
+  const index = sharedGallery ? -1 : galleryScraps.findIndex(({ id }) => id === scrap.id);
+  if (index < 0) return true;
+  galleryScraps[index] = updated;
+  galleryThumbnails.children[index].replaceWith(galleryThumbnail(updated, index));
+  if (index !== galleryIndex) return true;
   renderGallerySelection();
+  if (!focusId) return true;
   const placed = Array.from(galleryStage.querySelectorAll('.scrap-postit')).find((node) => node.dataset.postitId === focusId);
   (placed?.querySelector('button') || postitStack).focus({ preventScroll: true });
   return true;
@@ -1246,26 +1243,39 @@ function removeGalleryPostit(scrap, id) {
   if (index < 0) return false;
   const remaining = [...postits];
   const [postit] = remaining.splice(index, 1);
-  const addedTitle = !remaining.length && !hasScrapContentBesidesNotes(scrap);
-  const keptScrap = addedTitle ? { ...scrap, title: tr('Untitled scrap'), titleFromPreview: false } : scrap;
-  if (!saveGalleryPostits(keptScrap, remaining, remaining[0]?.id, tr('Post-it removed.'))) return false;
-  postitRemoval = { postit, index, addedTitle, title: scrap.title, titleFromPreview: scrap.titleFromPreview };
+  const fallbackTitle = !remaining.length && !hasScrapContentBesidesNotes(scrap) ? tr('Untitled scrap') : '';
+  const keptScrap = fallbackTitle ? { ...scrap, title: fallbackTitle, titleFromPreview: false } : scrap;
+  const removed = { id: crypto.randomUUID(), scrapId: scrap.id, deletedAt: Date.now(), index, postit, fallbackTitle };
+  if (!saveGalleryPostits(keptScrap, remaining, remaining[0]?.id, tr('Post-it removed.'), [removed, ...data.deletedPostits])) return false;
+  if (!remaining.length) postitStack.focus({ preventScroll: true });
+  postitRemoval = removed.id;
   undoPostitButton.hidden = false;
   return true;
 }
 
-undoPostitButton.onclick = () => {
-  const scrap = galleryScraps[galleryIndex];
-  if (!scrap || !postitRemoval || !closeGalleryPostit()) return;
-  const { postit, index, addedTitle, title, titleFromPreview } = postitRemoval;
+function restoreDeletedPostit(id, focus = false) {
+  const archive = recentDeletedPostits(data.deletedPostits);
+  const entry = archive.find((item) => item.id === id);
+  if (!entry) return tr('This Post-it has expired.');
+  const scrap = data.scraps.find((item) => item.id === entry.scrapId);
+  if (!scrap) return tr('Original scrap was deleted.');
+  const { postit, index, fallbackTitle } = entry;
   const restored = [...scrapPostits(scrap)];
-  restored.splice(index, 0, postit);
+  const note = restored.some((item) => item.id === postit.id) ? { ...postit, id: crypto.randomUUID() } : postit;
+  restored.splice(index, 0, note);
   if (combinedPostitText(restored).length > maxScrapNoteLength) {
-    announce(tr('Shorten the other notes before restoring this Post-it.'));
-    return;
+    return tr('Shorten the other notes before restoring this Post-it.');
   }
-  const restoredScrap = addedTitle ? { ...scrap, title, titleFromPreview } : scrap;
-  if (saveGalleryPostits(restoredScrap, restored, postit.id, tr('Post-it restored.'))) clearPostitRemoval();
+  const restoredScrap = fallbackTitle && scrap.title === fallbackTitle && !scrap.note ? { ...scrap, title: '' } : scrap;
+  if (!saveGalleryPostits(restoredScrap, restored, focus ? note.id : undefined, '', archive.filter((item) => item.id !== id))) {
+    return plannerSaveError('Could not restore the Post-it. Try again.');
+  }
+  if (postitRemoval === id) clearPostitRemoval();
+  return tr('Post-it restored.');
+}
+
+undoPostitButton.onclick = () => {
+  if (postitRemoval && closeGalleryPostit()) announce(restoreDeletedPostit(postitRemoval, true));
 };
 
 function galleryPostit(scrap, note, draft = false) {
@@ -1274,6 +1284,12 @@ function galleryPostit(scrap, note, draft = false) {
   postit.dataset.draft = String(draft);
   postit.style.setProperty('--postit-x', note.x * 100 + '%');
   postit.style.setProperty('--postit-y', note.y * 100 + '%');
+  if (sharedGallery) {
+    const text = element('p', 'scrap-postit-button scrap-postit-readonly', note.text);
+    text.tabIndex = 0;
+    postit.append(text);
+    return postit;
+  }
 
   const button = element('button', 'scrap-postit-button');
   button.type = 'button';
@@ -1355,6 +1371,10 @@ function galleryPostit(scrap, note, draft = false) {
     }
     if (combined.length > maxScrapNoteLength) {
       error.textContent = tr('Keep the total note text to 2,000 characters.');
+      return;
+    }
+    if (!text && !draft) {
+      if (!removeGalleryPostit(current, note.id)) error.textContent = tr('Could not remove the Post-it. Try again.');
       return;
     }
     if (!saveGalleryPostits(current, revised, note.id)) {
@@ -1490,7 +1510,7 @@ function dropPostit(event) {
 
 function gallerySpread(scrap) {
   const label = scrapLabel(scrap);
-  const image = scrap.image || scrap.preview?.image;
+  const image = safeImageSource(scrap.image) || safeImageSource(scrap.preview?.image);
   const url = parseWebUrl(scrap.link);
   const spread = element('div', 'scrap-spread');
   const details = element('div', 'scrap-book-page scrap-page-details');
@@ -1509,7 +1529,6 @@ function gallerySpread(scrap) {
   if (image) {
     visual.classList.add('scrap-page-photo');
     const poster = galleryImage(image, label);
-    if (!scrap.image) poster.referrerPolicy = 'no-referrer';
     visual.append(scrapbookImageLink(poster, url?.href));
     spread.classList.add('has-image');
   } else if (url) {
@@ -1655,6 +1674,7 @@ function selectGalleryScrap(index) {
 }
 
 function clearGallery() {
+  leaveScrapbookToolEdit();
   clearGalleryLift();
   clearPostitDrag();
   clearPostitRemoval();
@@ -1663,30 +1683,44 @@ function clearGallery() {
   pageSwipe = undefined;
   swipeMoved = false;
   galleryScraps = [];
+  if (sharedGallery) clearScrapbookAddress();
+  sharedGallery = false;
+  showSharedScrapbookProfile(null);
   galleryStage.replaceChildren();
   galleryThumbnails.replaceChildren();
 }
 
-byId('open-scrap-gallery').onclick = () => {
-  const board = data.boards.find(({ id }) => id === activeBoard);
-  if (!board || showingBoardOverview || !scrapGallery.hidden) return;
-  galleryScraps = data.scraps.filter((scrap) => scrap.boardId === board.id);
-  if (!galleryScraps.length) return;
+function showScrapGallery(title, scraps, shared = false) {
+  if (!scrapGallery.hidden) clearGallery();
+  sharedGallery = shared;
+  galleryScraps = scraps;
   galleryIndex = 0;
-  boardScrollY = window.scrollY;
-  byId('scrap-gallery-heading').textContent = boardDisplayName(board);
+  postitStack.hidden = postitBin.hidden = shared;
+  byId('scrap-postit-tools').dataset.readOnly = String(shared);
+  byId('shared-scrapbook-label').hidden = !shared;
+  byId('scrap-gallery-heading').textContent = title;
   galleryThumbnails.replaceChildren(...galleryScraps.map(galleryThumbnail));
   view('scrap-gallery');
   galleryThumbnails.scrollLeft = 0;
   renderGallerySelection();
   byId('back-to-board').focus({ preventScroll: true });
   window.scrollTo(0, 0);
+}
+
+byId('open-scrap-gallery').onclick = () => {
+  const board = data.boards.find(({ id }) => id === activeBoard);
+  if (!board || showingBoardOverview || !scrapGallery.hidden) return;
+  const scraps = data.scraps.filter((scrap) => scrap.boardId === board.id);
+  if (!scraps.length) return;
+  boardScrollY = window.scrollY;
+  showScrapGallery(boardDisplayName(board), scraps);
 };
 byId('back-to-board').onclick = () => {
   if (!closeGalleryPostit()) return;
+  const wasShared = sharedGallery;
   view('board');
-  byId('open-scrap-gallery').focus({ preventScroll: true });
-  window.scrollTo(0, boardScrollY);
+  (wasShared ? byId('board-tab') : byId('open-scrap-gallery')).focus({ preventScroll: true });
+  window.scrollTo(0, wasShared ? 0 : boardScrollY);
 };
 for (const [edge, direction] of [[previousEdge, -1], [nextEdge, 1]]) {
   const turnDirection = direction > 0 ? 'forward' : 'backward';
@@ -1705,7 +1739,9 @@ for (const [edge, direction] of [[previousEdge, -1], [nextEdge, 1]]) {
 gallerySinglePage.addEventListener('change', clearGalleryLift);
 galleryMotion.addEventListener('change', clearGalleryLift);
 postitStack.onclick = () => addGalleryPostit(defaultPostitPosition);
-postitStack.addEventListener('pointerdown', (event) => startPostitDrag(event, postitStack));
+postitStack.addEventListener('pointerdown', (event) => {
+  if (!byId('scrap-postit-tools').dataset.editing) startPostitDrag(event, postitStack);
+});
 scrapGallery.addEventListener('pointerdown', () => { suppressPostitClick = false; }, true);
 scrapGallery.addEventListener('pointermove', movePostitDrag);
 scrapGallery.addEventListener('pointerup', dropPostit);
@@ -1725,7 +1761,8 @@ scrapGallery.addEventListener('keydown', (event) => {
   if (event.isComposing || event.defaultPrevented) return;
   if (event.key === 'Escape') {
     event.preventDefault();
-    if (postitDrag) {
+    if (byId('scrap-postit-tools').dataset.editing) leaveScrapbookToolEdit(true);
+    else if (postitDrag) {
       suppressPostitClick = Boolean(postitDrag.ghost);
       clearPostitDrag();
     }
@@ -1850,9 +1887,10 @@ function renderSettings() {
   const icon = byId('planner-icon');
   const { iconType, iconValue } = data.settings;
   icon.textContent = iconType === 'emoji' ? iconValue : '📚';
-  if (iconType === 'photo' && iconValue) {
+  const iconImage = iconType === 'photo' && safeRasterImage(iconValue);
+  if (iconImage) {
     const photo = element('img', 'planner-icon-photo');
-    photo.src = iconValue;
+    photo.src = iconImage;
     photo.alt = '';
     icon.replaceChildren(photo);
   }
@@ -2658,8 +2696,9 @@ byId('scrap-form').onsubmit = async (event) => {
   const boardId = byId('scrap-board').value;
   const title = byId('scrap-title').value.trim();
   const note = byId('scrap-note').value.trim();
-  const link = byId('scrap-link').value.trim();
-  if (link && !/^https?:\/\//i.test(link)) {
+  const linkInput = byId('scrap-link').value.trim();
+  const link = parseWebUrl(linkInput)?.href || '';
+  if (linkInput && !link) {
     error.textContent = tr('Use an http or https link.');
     return;
   }
@@ -2671,8 +2710,8 @@ byId('scrap-form').onsubmit = async (event) => {
   previewCheck++;
   let image = scrapImageRemoved ? '' : previous?.image || '';
   if (file) {
-    if (!file.type.startsWith('image/') || file.size > maxImageBytes) {
-      error.textContent = tr('Choose an image up to 20 MB.');
+    if (!rasterImageMime.test(file.type) || file.size > maxImageBytes) {
+      error.textContent = tr('Choose a supported photo or bitmap image up to 20 MB.');
       return;
     }
     try {
@@ -2716,6 +2755,8 @@ function replaceOpenPlanner(planner) {
   hostedPreviewCooldown = undefined;
   lastHostedPreviewError = undefined;
   for (const dialog of document.querySelectorAll('dialog[open]')) {
+    if (dialog.id === 'scrapbook-links-dialog' && scrapbookTokenInAddress()) continue;
+    if (dialog.id === 'shared-scrapbook-profile-dialog' && sharedGallery) continue;
     if (!['account-dialog', 'usage-pause-dialog'].includes(dialog.id)) dialog.close();
   }
   activeDay = '';
@@ -2730,7 +2771,7 @@ function replaceOpenPlanner(planner) {
   activeBoard = data.boards[0]?.id || '';
   selectedTag = data.taskTags[0] || '';
   showingBoardOverview = false;
-  view('planner');
+  if (!sharedGallery) view('planner');
   render();
 }
 
@@ -2785,6 +2826,22 @@ function showServicePause(scope, until) {
   if (!dialog.open) dialog.showModal();
 }
 
+function renderProfileSummary(prefix, profile) {
+  byId(prefix + '-name').textContent = profile?.display_name || '';
+  const bio = byId(prefix + '-bio');
+  bio.textContent = profile?.bio || '';
+  bio.hidden = !profile?.bio;
+  const avatar = byId(prefix + '-avatar');
+  const initial = byId(prefix + '-initial');
+  const image = safeRasterImage(profile?.avatar);
+  if (image) {
+    if (avatar.getAttribute('src') !== image) avatar.setAttribute('src', image);
+  } else avatar.removeAttribute('src');
+  avatar.hidden = !image;
+  initial.hidden = Boolean(image);
+  initial.textContent = Array.from(profile?.display_name || '')[0]?.toLocaleUpperCase(plannerLocale()) || '';
+}
+
 function renderPlannerProfile({ userId, profile, profileStatus }, bothFailed) {
   if (profileDraft && profileDraft.userId !== userId) {
     profileDraft = null;
@@ -2796,19 +2853,7 @@ function renderPlannerProfile({ userId, profile, profileStatus }, bothFailed) {
   const saving = Boolean(profileDraft?.saving);
   byId('account-profile').hidden = !userId || bothFailed;
   byId('account-profile-summary').hidden = !profile || editing;
-  byId('account-profile-name').textContent = profile?.display_name || '';
-  const bio = byId('account-profile-bio');
-  bio.textContent = profile?.bio || '';
-  bio.hidden = !profile?.bio;
-  const avatar = byId('account-profile-avatar');
-  const initial = byId('account-profile-initial');
-  const image = profile?.avatar;
-  if (image) {
-    if (avatar.getAttribute('src') !== image) avatar.setAttribute('src', image);
-  } else avatar.removeAttribute('src');
-  avatar.hidden = !image;
-  initial.hidden = Boolean(image);
-  initial.textContent = Array.from(profile?.display_name || '')[0]?.toLocaleUpperCase(plannerLocale()) || '';
+  renderProfileSummary('account-profile', profile);
 
   const message = saving ? profileMessages.saving : profileMessages[profileStatus];
   byId('account-profile-status').hidden = !message;
@@ -3073,3 +3118,6 @@ function configurePlannerAccount() {
 render();
 byId('startup-status').hidden = true;
 configurePlannerAccount();
+configureScrapbookSharing();
+configureScrapbookTools();
+configureScrapbookTrash();

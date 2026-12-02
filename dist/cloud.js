@@ -103,6 +103,29 @@ async function connectPlannerCloud(onPause = () => {}) {
       }
       return true;
     },
+    async scrapbookLink(userId, boardId, action, showProfile) {
+      const { data: session, error: sessionError } = await client.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (session?.session?.user.id !== userId) throw Object.assign(new Error('Account changed'), { code: 'SIGN_IN_REQUIRED' });
+      if (action === 'create') {
+        const { data, error } = await client.rpc('create_scrapbook_link', { p_board: boardId });
+        if (error) throw error;
+        if (!data) return null;
+      }
+      const table = client.from('study_planner_scrapbook_links');
+      if (action === 'revoke') {
+        const { error } = await table.delete().eq('user_id', userId).eq('board_id', boardId);
+        if (error) throw error;
+        return null;
+      }
+      const columns = 'token,show_profile';
+      const query = action === 'profile'
+        ? table.update({ show_profile: showProfile }).select(columns)
+        : table.select(columns);
+      const { data, error } = await query.eq('user_id', userId).eq('board_id', boardId).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
     async pinterestPreview(userId, url, signal) {
       if (restrictedUntil > Date.now()) return pausedResponse();
       const { data, error } = await client.auth.getSession();
@@ -279,6 +302,10 @@ function createPlannerCloud({ connect, onChange, onPlanner, readPlanner, emptyPl
 
   return {
     state,
+    async scrapbookLink(boardId, action = 'read', showProfile) {
+      if (!account || account.endingSession) throw new Error('Sign in required');
+      return remote.scrapbookLink(account.user.id, boardId, action, showProfile);
+    },
     pinterestPreview(url, signal) {
       if (!account || account.endingSession) return Response.json({ error: 'sign_in' }, { status: 401 });
       return remote.pinterestPreview(account.user.id, url, signal);

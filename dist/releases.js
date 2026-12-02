@@ -202,6 +202,14 @@ const releaseHistory = [
     releaseNote('Delete your Study Planner account and its saved records from the Account window. The Privacy Policy explains what gets deleted.',
       '계정 창에서 스터디 플래너 계정과 계정에 저장한 기록을 삭제할 수 있어요. 개인정보처리방침에서 삭제되는 항목을 확인할 수 있어요.'),
   ],
+  ['v4.3',
+    releaseNote('Share a scrapbook through a read-only link. Choose whether to show your profile on each link, and open friends’ scrapbooks from the link button.',
+      '스크랩북을 읽기 전용 링크로 공유하고, 링크마다 내 프로필을 공개할지 고를 수 있어요. 링크 버튼에서 친구가 공유한 스크랩북도 열 수 있어요.'),
+    releaseNote('Press and hold to rearrange the scrapbook tools. Open Trash to recover deleted Post-its for up to seven days.',
+      '스크랩북 도구를 길게 눌러 순서를 바꿀 수 있어요. 휴지통을 열면 지운 포스트잇을 최대 7일 동안 복원할 수 있어요.'),
+    releaseNote('Hardened how the planner renders shared links, imported images, and preview metadata, and restricted where browser scripts can load from.',
+      '공유 링크, 가져온 이미지, 미리보기 정보를 표시할 때 검증을 강화하고 브라우저가 스크립트를 불러올 수 있는 위치를 제한했어요.'),
+  ],
 ];
 
 if (typeof module === 'object') module.exports = { releaseHistory, unreleasedChanges, koreanReleaseNotes };

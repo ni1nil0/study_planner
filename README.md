@@ -41,6 +41,10 @@ Add `http://127.0.0.1:8000/pages-preview/` to Supabase Authentication → URL Co
 | [dist/app.js](dist/app.js) | Connects the interface to its state and handles editing, drag and drop, storage, and rendering. |
 | [dist/cloud.js](dist/cloud.js) | Connects to Supabase for Google sign-in, profiles, account saves and deletion, and hosted Pinterest requests. |
 | [dist/cloud-config.js](dist/cloud-config.js) | Holds the public Supabase project URL and publishable key. |
+| [dist/safe-content.js](dist/safe-content.js) | Validates links and image sources from saves, imports, and shared scrapbooks. |
+| [dist/startup.js](dist/startup.js) | Reports errors if an app script fails before the planner opens. |
+| [dist/scrapbook-sharing.js](dist/scrapbook-sharing.js) | Creates and opens scrapbook links and loads the public read-only view. |
+| [dist/scrapbook-tools.js](dist/scrapbook-tools.js) | Reorders scrapbook tools and shows deleted Post-its that can still be restored. |
 | [dist/i18n.js](dist/i18n.js) | Contains Korean translations and resolves the system, English, or Korean language setting. |
 | [dist/backup.js](dist/backup.js) | Encodes and validates planner backups. The same validator checks planner records read from Supabase. |
 | [dist/ical.js](dist/ical.js) | Converts supported one-time iCalendar events into planner events. |
@@ -56,6 +60,7 @@ Add `http://127.0.0.1:8000/pages-preview/` to Supabase Authentication → URL Co
 | [server.py](server.py) | Serves `dist/` locally and builds previews from public page metadata. |
 | [supabase/config.toml](supabase/config.toml) | Enables JWT verification for the Pinterest preview and account deletion Edge Functions. |
 | [supabase/planners.sql](supabase/planners.sql) | Creates planner and profile tables with per-account access rules. |
+| [supabase/scrapbook-sharing.sql](supabase/scrapbook-sharing.sql) | Creates per-board share links and the public lookup for a single scrapbook. |
 | [supabase/pinterest-previews.sql](supabase/pinterest-previews.sql) | Creates the preview cache, request counters, and database functions used by the Edge Function. |
 | [supabase/functions/pinterest-preview/index.ts](supabase/functions/pinterest-preview/index.ts) | Connects the hosted function to Supabase authentication, secrets, and database calls. |
 | [supabase/functions/pinterest-preview/preview.mjs](supabase/functions/pinterest-preview/preview.mjs) | Parses Pin URLs, follows allowed share redirects, and extracts preview data from Pinterest. |
@@ -72,7 +77,7 @@ Add `http://127.0.0.1:8000/pages-preview/` to Supabase Authentication → URL Co
 1. Run [`supabase/planners.sql`](supabase/planners.sql) in the project's Supabase SQL Editor. Signed-in users can access their own planner and profile. Run the updated file again if an earlier version of the schema is already installed.
 2. In Google Auth Platform, create a **Web application** OAuth client. Add the site's origin (`https://ni1nil0.github.io` for this project's Pages build) and use the Supabase Google provider's callback URL as the authorized redirect URI.
 3. Enable Google in Supabase Authentication and enter the Google Client ID and Client Secret there. Add `https://ni1nil0.github.io/study_planner/` as the Site URL and an allowed redirect URL in Supabase. To test the Python edition, add `http://127.0.0.1:8000/` as an allowed redirect URL.
-4. Set the Supabase Project URL and publishable key in [`dist/cloud-config.js`](dist/cloud-config.js). Keep the Google Client Secret in the Supabase dashboard.
+4. Set the Supabase Project URL and publishable key in [`dist/cloud-config.js`](dist/cloud-config.js). Set the same project origin in the `connect-src` policy in [`dist/index.html`](dist/index.html). Keep the Google Client Secret in the Supabase dashboard.
 
 Open the person icon next to Settings to sign in. Select **Create profile** to set a display name, an optional photo, and a bio or status of up to 140 characters. An empty account can copy in the browser's existing planner. Sign out to return to the browser's planner. If two devices save different changes, download a backup of the current edits before loading the newer server copy.
 
@@ -90,6 +95,12 @@ The existing foreign keys in `planners.sql` and `pinterest-previews.sql` remove 
 
 Open **Account → Delete account** while signed in to permanently remove the Study Planner account. Guest records and downloaded backups remain available. The default browser origin is `https://ni1nil0.github.io`. Set `ACCOUNT_DELETION_ORIGIN` if the site moves. For an end-to-end test with a dedicated test account, set the `ACCOUNT_DELETION_ALLOW_LOCAL` function secret to `true` to allow the `127.0.0.1:8000` preview.
 
+### Scrapbook sharing
+
+Run [`supabase/scrapbook-sharing.sql`](supabase/scrapbook-sharing.sql) in the Supabase SQL Editor after `planners.sql`. Run the updated file again if an earlier version of the scrapbook schema is installed. It adds the profile visibility setting and refreshes the Data API schema cache. Set `publicSiteUrl` in [`dist/cloud-config.js`](dist/cloud-config.js) to the public planner address.
+
+Use the link icon in a signed-in scrapbook to create, copy, or turn off a link. Anyone with the link can browse that board’s saved scraps without signing in. Select **Share my profile on this link** to let visitors open your profile using the person icon. The option starts off for each link. Edits to the board or profile appear when the link is opened again. Deleting the board or its owner’s account also removes the link.
+
 ## Hosted Pinterest previews
 
 1. Apply [`supabase/pinterest-previews.sql`](supabase/pinterest-previews.sql) in the Supabase SQL Editor for the planner project.
@@ -104,6 +115,12 @@ The planner displays a short-break dialog for preview limits and readable Supaba
 
 <!-- BEGIN UPDATE HISTORY -->
 ## Update history
+
+### v4.3
+
+- Share a scrapbook through a read-only link. Choose whether to show your profile on each link, and open friends’ scrapbooks from the link button.
+- Press and hold to rearrange the scrapbook tools. Open Trash to recover deleted Post-its for up to seven days.
+- Hardened how the planner renders shared links, imported images, and preview metadata, and restricted where browser scripts can load from.
 
 ### v4.2
 

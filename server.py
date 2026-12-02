@@ -9,7 +9,7 @@ import ssl
 from html.parser import HTMLParser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
+from urllib.parse import parse_qs, quote, urlencode, urljoin, urlsplit
 
 
 class PreviewBlocked(ValueError):
@@ -78,9 +78,10 @@ def fetch_preview(url, *, oembed=False):
 
         connection._create_connection = connect_address
         try:
-            path = parts.path or '/'
+            # Encode Unicode while preserving the URL's delimiters and existing percent escapes.
+            path = quote(parts.path or '/', safe="/:@!$&'()*+,;=%")
             if parts.query:
-                path += '?' + parts.query
+                path += '?' + quote(parts.query, safe="/?:@!$&'()*+,;=%")
             connection.request('GET', path, headers={'User-Agent': 'StudyPlanner/1.0', 'Accept': accept})
             response = connection.getresponse()
             if response.status in (301, 302, 303, 307, 308) and response.getheader('Location'):
@@ -126,7 +127,9 @@ def image_url(base, value):
         parts = urlsplit(image)
     except ValueError:
         return ''
-    return image if parts.scheme in ('http', 'https') and parts.hostname and len(image) <= 2048 else ''
+    if parts.scheme not in ('http', 'https') or not parts.hostname or parts.username or parts.password or len(image) > 2048:
+        return ''
+    return image
 
 
 def pinterest_endpoint(parts):
@@ -183,6 +186,9 @@ class Handler(SimpleHTTPRequestHandler):
 
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('X-Frame-Options', 'DENY')
         super().end_headers()
 
     def do_GET(self):
@@ -204,7 +210,7 @@ class Handler(SimpleHTTPRequestHandler):
         except (ValueError, LookupError):
             status = 422
             payload = {'error': 'Preview unavailable. You can still save this link.'}
-        body = json.dumps(payload).encode()
+        body = json.dumps(payload).encode('utf-8')
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
